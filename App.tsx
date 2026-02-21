@@ -1171,6 +1171,9 @@ const ClientDashboard = ({ user, currentView, onChangeView, onUpdateUser }: any)
                 )}
             </div>
         );
+    }
+
+    if (currentView === 'gallery') {
          return (
             <div className="space-y-4">
                 <h2 className="text-2xl font-bold mb-4">My Gallery & Deliverables</h2>
