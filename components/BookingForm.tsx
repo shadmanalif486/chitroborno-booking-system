@@ -9,11 +9,13 @@ interface Props {
 }
 
 const BookingForm: React.FC<Props> = ({ user, onSuccess }) => {
+  const today = new Date().toISOString().split('T')[0];
+
   const initialFormState = {
     clientName: user.name || '',
     clientPhone: user.phone || '',
     address: '',
-    bookingDate: '',
+    bookingDate: today,
     groomName: '',
     brideName: '',
     holudDate: '',
@@ -201,7 +203,8 @@ const BookingForm: React.FC<Props> = ({ user, onSuccess }) => {
 
         <div>
           <label className="block text-sm font-medium text-gray-700">4. বুকিং তারিখ (Main Event Date) *</label>
-          <input required type="date" name="bookingDate" value={formData.bookingDate} onChange={handleChange} className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-yellow-500 focus:border-yellow-500" />
+          <input readOnly type="date" name="bookingDate" value={formData.bookingDate} className="mt-1 block w-full border border-gray-300 rounded-md p-2 bg-gray-100 text-gray-500 cursor-not-allowed" />
+          <p className="text-[10px] text-gray-400 mt-1">বুকিং করার বর্তমান তারিখটি অটোমেটিক সেট করা হয়েছে।</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
