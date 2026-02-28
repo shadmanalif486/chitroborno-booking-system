@@ -251,6 +251,7 @@ const AuthPage = ({ onAutoLogin }: { onAutoLogin: (u: User) => void }) => {
                   <option value={UserRole.PHOTOGRAPHER}>Photographer</option>
                   <option value={UserRole.CINEMATOGRAPHER}>Cinematographer</option>
                   <option value={UserRole.ASSISTANT}>Assistant</option>
+                  <option value={UserRole.EDITOR}>I am Editor</option>
                 </select>
               </div>
             </>

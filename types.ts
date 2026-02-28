@@ -4,11 +4,12 @@ export enum UserRole {
   CLIENT = 'client',
   PHOTOGRAPHER = 'photographer',
   CINEMATOGRAPHER = 'cinematographer',
-  ASSISTANT = 'assistant'
+  ASSISTANT = 'assistant',
+  EDITOR = 'editor'
 }
 
 export const isWorker = (role: UserRole) => {
-  return [UserRole.PHOTOGRAPHER, UserRole.CINEMATOGRAPHER, UserRole.ASSISTANT].includes(role);
+  return [UserRole.PHOTOGRAPHER, UserRole.CINEMATOGRAPHER, UserRole.ASSISTANT, UserRole.EDITOR].includes(role);
 };
 
 export interface User {
