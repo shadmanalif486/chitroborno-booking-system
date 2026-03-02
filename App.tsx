@@ -424,13 +424,26 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
   const [videoGalleryLink, setVideoGalleryLink] = useState(booking.videoGalleryLink || '');
   const [clientDeliveryDate, setClientDeliveryDate] = useState(booking.clientDeliveryDate || '');
   const [videoDeliveryDate, setVideoDeliveryDate] = useState(booking.videoDeliveryDate || '');
+  
+  // Payment State
+  const [totalPrice, setTotalPrice] = useState(booking.totalPrice);
+  const [advancePayment, setAdvancePayment] = useState(booking.advancePayment);
+  const dueAmount = totalPrice - advancePayment;
+
   const [loading, setLoading] = useState(false);
 
   const handleStatusUpdate = async () => {
       setLoading(true);
       try {
-          await onUpdateStatus(booking, status);
-          alert("Status Updated");
+          // Pass full updated booking object including payment details
+          await onUpdateStatus({ 
+              ...booking, 
+              status, 
+              totalPrice, 
+              advancePayment, 
+              dueAmount 
+          });
+          alert("Status & Payment Updated");
       } catch (e) { alert("Error updating status"); }
       setLoading(false);
   };
@@ -485,22 +498,45 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
                   </div>
                   <div className="space-y-4">
                       <div className="bg-yellow-50 p-4 rounded border border-yellow-200">
-                          <h3 className="font-bold text-yellow-800 border-b border-yellow-200 pb-2 mb-2">Payment</h3>
-                          <p className="flex justify-between"><span>Total:</span> <span className="font-bold">৳{booking.totalPrice}</span></p>
-                          <p className="flex justify-between"><span>Advance:</span> <span className="font-bold text-green-600">৳{booking.advancePayment}</span></p>
-                          <p className="flex justify-between border-t border-yellow-200 pt-2 mt-2"><span>Due:</span> <span className="font-bold text-red-600">৳{booking.dueAmount}</span></p>
+                          <h3 className="font-bold text-yellow-800 border-b border-yellow-200 pb-2 mb-2">Payment (Editable)</h3>
+                          
+                          <div className="space-y-2">
+                              <div className="flex justify-between items-center">
+                                  <span className="text-sm font-bold">Total:</span>
+                                  <input 
+                                      type="number" 
+                                      value={totalPrice} 
+                                      onChange={e => setTotalPrice(Number(e.target.value))}
+                                      className="border p-1 rounded w-32 text-right font-bold"
+                                  />
+                              </div>
+                              <div className="flex justify-between items-center">
+                                  <span className="text-sm font-bold text-green-600">Advance:</span>
+                                  <input 
+                                      type="number" 
+                                      value={advancePayment} 
+                                      onChange={e => setAdvancePayment(Number(e.target.value))}
+                                      className="border p-1 rounded w-32 text-right font-bold text-green-600"
+                                  />
+                              </div>
+                              <div className="flex justify-between items-center border-t border-yellow-200 pt-2 mt-2">
+                                  <span className="text-sm font-bold text-red-600">Due:</span>
+                                  <span className="font-bold text-red-600">৳{dueAmount}</span>
+                              </div>
+                          </div>
+                          
                           <p className="text-xs text-gray-500 mt-2">Method/Number: {booking.paymentMethodNumber}</p>
                       </div>
                       
                       <div className="border p-4 rounded">
-                          <h3 className="font-bold mb-2">Update Status</h3>
+                          <h3 className="font-bold mb-2">Update Status & Payment</h3>
                           <select value={status} onChange={(e) => setStatus(e.target.value)} className="w-full border p-2 rounded mb-2">
                               <option value="pending">Pending</option>
                               <option value="confirmed">Confirmed</option>
                               <option value="completed">Completed</option>
                               <option value="cancelled">Cancelled</option>
                           </select>
-                          <button onClick={handleStatusUpdate} disabled={loading} className="w-full bg-black text-white py-2 rounded font-bold">Update Status</button>
+                          <button onClick={handleStatusUpdate} disabled={loading} className="w-full bg-black text-white py-2 rounded font-bold">Update Status & Payment</button>
                       </div>
                   </div>
                   
@@ -661,13 +697,15 @@ const AccountsDashboard = () => {
             
             // Overall Stats
             const totalCollected = bookings.reduce((sum, b) => sum + (b.totalPrice - b.dueAmount), 0);
+            const totalBookingValue = bookings.reduce((sum, b) => sum + b.totalPrice, 0);
             const totalDue = bookings.reduce((sum, b) => sum + b.dueAmount, 0);
-            const totalExpense = assignments.reduce((sum, a) => sum + (a.paidAmount || 0), 0);
+            // Use paymentAmount (Total Contract) as Expense to show "Net Profit" after all obligations
+            const totalExpense = assignments.reduce((sum, a) => sum + (a.paymentAmount || 0), 0);
             
             setStats({
                 income: totalCollected,
                 expense: totalExpense,
-                profit: totalCollected - totalExpense,
+                profit: totalBookingValue - totalExpense, // Total Profit based on Contract Value
                 due: totalDue
             });
 
@@ -1826,10 +1864,10 @@ const AdminDashboard = ({ view, user, onUpdateUser }: { view: string, user: User
                   {selectedBooking && <BookingDetailsModal 
                         booking={selectedBooking} 
                         onClose={() => setSelectedBooking(null)} 
-                        onUpdateStatus={async (b:any, s:any) => { 
+                        onUpdateStatus={async (updatedBooking: any) => { 
                             try {
-                                console.log("Updating status to:", s);
-                                await StorageService.updateBookingStatus(b.id, s); // Use lightweight status update
+                                console.log("Updating booking:", updatedBooking);
+                                await StorageService.updateBooking(updatedBooking); // Use full update
                                 await refresh(); 
                                 setSelectedBooking(null); 
                             } catch (error: any) {

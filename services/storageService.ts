@@ -164,9 +164,14 @@ export const StorageService = {
   updateBookingStatus: async (id: string, status: string) => {
     console.log(`Attempting to update status for ID: ${id} to: ${status}`);
     
+    const updates: any = { status: status };
+    if (status === 'completed') {
+        updates.due_amount = 0;
+    }
+
     const { error } = await supabase
         .from('bookings')
-        .update({ status: status })
+        .update(updates)
         .eq('id', id);
     
     if (error) {
@@ -187,7 +192,15 @@ export const StorageService = {
       client_delivery_date: toNullable(booking.clientDeliveryDate),
       video_gallery_link: toNullable(booking.videoGalleryLink),
       video_delivery_date: toNullable(booking.videoDeliveryDate),
+      total_price: booking.totalPrice,
+      advance_payment: booking.advancePayment,
+      due_amount: booking.dueAmount,
+      payment_method_number: booking.paymentMethodNumber
     };
+
+    if (booking.status === 'completed') {
+        payload.due_amount = 0;
+    }
     
     // Removed .select() here too for robustness
     const { error } = await supabase
