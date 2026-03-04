@@ -39,7 +39,8 @@ const mapBooking = (b: any): BookingData => ({
   galleryLink: b.gallery_link,
   clientDeliveryDate: b.client_delivery_date,
   videoGalleryLink: b.video_gallery_link,
-  videoDeliveryDate: b.video_delivery_date
+  videoDeliveryDate: b.video_delivery_date,
+  instantPhotoDelivery: b.instant_photo_delivery // Map from DB
 });
 
 const mapAssignment = (a: any): WorkerAssignment => ({
@@ -147,7 +148,8 @@ export const StorageService = {
       gallery_link: toNullable(booking.galleryLink),
       client_delivery_date: toNullable(booking.clientDeliveryDate),
       video_gallery_link: toNullable(booking.videoGalleryLink),
-      video_delivery_date: toNullable(booking.videoDeliveryDate)
+      video_delivery_date: toNullable(booking.videoDeliveryDate),
+      instant_photo_delivery: booking.instantPhotoDelivery || false
     };
 
     console.log("Submitting payload to Supabase:", payload);
@@ -195,7 +197,8 @@ export const StorageService = {
       total_price: booking.totalPrice,
       advance_payment: booking.advancePayment,
       due_amount: booking.dueAmount,
-      payment_method_number: booking.paymentMethodNumber
+      payment_method_number: booking.paymentMethodNumber,
+      instant_photo_delivery: booking.instantPhotoDelivery || false
     };
 
     if (booking.status === 'completed') {

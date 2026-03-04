@@ -494,6 +494,12 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
                           <p className="mt-2"><strong>Location:</strong> {booking.eventLocation}</p>
                           <p><strong>Team:</strong> {booking.photographerCount} Photo, {booking.cinematographerCount} Cinema</p>
                           {booking.droneDuration && <p><strong>Drone:</strong> {booking.droneDuration}</p>}
+                          
+                          {booking.instantPhotoDelivery && (
+                              <div className="mt-2 bg-purple-100 text-purple-800 p-2 rounded text-xs font-bold border border-purple-200 flex items-center gap-2">
+                                  <span>⚡ Instant Photo Delivery Requested</span>
+                              </div>
+                          )}
                       </div>
                   </div>
                   <div className="space-y-4">

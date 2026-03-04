@@ -51,6 +51,7 @@ export interface BookingData {
   videoGalleryLink?: string; // Video Google Drive link
   videoDeliveryDate?: string; // Video Delivery Date
   assignedWorkers?: string[]; // IDs of workers
+  instantPhotoDelivery?: boolean; // New: Instant Photo Delivery Option
 }
 
 export interface WorkerAssignment {

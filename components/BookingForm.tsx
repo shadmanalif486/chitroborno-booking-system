@@ -30,6 +30,7 @@ const BookingForm: React.FC<Props> = ({ user, onSuccess }) => {
     advancePayment: '' as number | string,
     paymentMethodNumber: '',
     dueAmount: 0,
+    instantPhotoDelivery: false,
   };
 
   const [formData, setFormData] = useState(initialFormState);
@@ -58,6 +59,22 @@ const BookingForm: React.FC<Props> = ({ user, onSuccess }) => {
       
       return newData;
     });
+  };
+
+  const handleInstantDeliveryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const isChecked = e.target.checked;
+      setFormData(prev => {
+          let currentTotal = parseNumber(prev.totalPrice);
+          // If checking, add 2000. If unchecking, subtract 2000.
+          let newTotal = isChecked ? currentTotal + 2000 : Math.max(0, currentTotal - 2000);
+          
+          return {
+              ...prev,
+              instantPhotoDelivery: isChecked,
+              totalPrice: newTotal,
+              dueAmount: Math.max(0, newTotal - parseNumber(prev.advancePayment))
+          };
+      });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -132,7 +149,8 @@ const BookingForm: React.FC<Props> = ({ user, onSuccess }) => {
           galleryLink: undefined,
           clientDeliveryDate: undefined,
           videoGalleryLink: undefined,
-          videoDeliveryDate: undefined
+          videoDeliveryDate: undefined,
+          instantPhotoDelivery: formData.instantPhotoDelivery
         };
 
         // 4. Submit to Supabase
@@ -255,6 +273,22 @@ const BookingForm: React.FC<Props> = ({ user, onSuccess }) => {
             <label className="block text-sm font-medium text-gray-700">14. ড্রোন (দিন/সংখ্যা)</label>
             <input type="text" name="droneDuration" value={formData.droneDuration} onChange={handleChange} placeholder="e.g. 2 Days" className="mt-1 block w-full border border-gray-300 rounded-md p-2" />
           </div>
+        </div>
+
+        <div className="bg-purple-50 p-4 rounded-md border border-purple-100">
+            <div className="flex items-center gap-3">
+                <input 
+                    type="checkbox" 
+                    id="instantPhotoDelivery" 
+                    checked={formData.instantPhotoDelivery} 
+                    onChange={handleInstantDeliveryChange}
+                    className="w-5 h-5 text-purple-600 rounded focus:ring-purple-500"
+                />
+                <label htmlFor="instantPhotoDelivery" className="font-bold text-gray-800 cursor-pointer select-none">
+                    ইন্সট্যান্ট ফটো ডেলিভারি (অতিরিক্ত ৳২০০০)
+                </label>
+            </div>
+            <p className="text-xs text-gray-500 mt-1 ml-8">জরুরী ছবি ডেলিভারি চাইলে এই বক্সে টিক দিন। মোট মূল্যের সাথে অতিরিক্ত ৳২০০০ যোগ হবে।</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-green-50 p-4 rounded-md border border-green-100">
