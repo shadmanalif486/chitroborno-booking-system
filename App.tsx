@@ -418,7 +418,7 @@ const NavItem = ({ icon, label, open, active }: any) => (
   </div>
 );
 
-const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery }: any) => {
+const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery, onDelete }: any) => {
   const [status, setStatus] = useState(booking.status);
   const [galleryLink, setGalleryLink] = useState(booking.galleryLink || '');
   const [videoGalleryLink, setVideoGalleryLink] = useState(booking.videoGalleryLink || '');
@@ -431,6 +431,7 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
   const dueAmount = totalPrice - advancePayment;
 
   const [loading, setLoading] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const handleStatusUpdate = async () => {
       setLoading(true);
@@ -463,12 +464,55 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
       setLoading(false);
   };
 
+  const handleDelete = async () => {
+      setLoading(true);
+      try {
+          await onDelete(booking.id);
+          onClose();
+      } catch (e: any) {
+          console.error("Delete error in modal:", e);
+          // The parent onDelete already alerts, but just in case:
+          if (!e.message?.includes("Failed to delete")) {
+              alert("Error deleting booking: " + (e.message || "Unknown error"));
+          }
+      }
+      setLoading(false);
+  };
+
   return (
-      <div className="fixed inset-0 bg-black bg-opacity-75 z-50 flex items-center justify-center p-4">
+      <div className="fixed inset-0 bg-black bg-opacity-75 z-50 flex items-center justify-center p-4 animate-[fadeIn_0.2s]">
           <div className="bg-white rounded-lg shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
               <div className="p-6 border-b flex justify-between items-center sticky top-0 bg-white z-10">
-                  <h2 className="text-2xl font-bold">Booking Details</h2>
-                  <button onClick={onClose}><X size={24}/></button>
+                  <div className="flex items-center gap-4">
+                      <h2 className="text-2xl font-bold">Booking Details</h2>
+                      
+                      {!showDeleteConfirm ? (
+                          <button 
+                            onClick={() => setShowDeleteConfirm(true)} 
+                            className="flex items-center gap-1 text-red-600 hover:bg-red-50 px-3 py-1 rounded border border-red-200 text-sm font-bold transition"
+                          >
+                              <Trash2 size={16}/> Delete
+                          </button>
+                      ) : (
+                          <div className="flex items-center gap-2 bg-red-50 p-1 rounded border border-red-200">
+                              <span className="text-xs font-bold text-red-700 px-2">Confirm?</span>
+                              <button 
+                                onClick={handleDelete} 
+                                disabled={loading}
+                                className="bg-red-600 text-white px-3 py-1 rounded text-xs font-bold hover:bg-red-700 transition disabled:opacity-50"
+                              >
+                                  {loading ? "Deleting..." : "Yes, Delete"}
+                              </button>
+                              <button 
+                                onClick={() => setShowDeleteConfirm(false)} 
+                                className="bg-gray-200 text-gray-800 px-3 py-1 rounded text-xs font-bold hover:bg-gray-300 transition"
+                              >
+                                  No
+                              </button>
+                          </div>
+                      )}
+                  </div>
+                  <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition"><X size={24}/></button>
               </div>
               <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-4">
@@ -1878,6 +1922,7 @@ const AdminDashboard = ({ view, user, onUpdateUser }: { view: string, user: User
   const [clients, setClients] = useState<User[]>([]);
   const [selectedBooking, setSelectedBooking] = useState<BookingData|null>(null);
   const [selectedWorker, setSelectedWorker] = useState<User|null>(null);
+  const [showBookingForm, setShowBookingForm] = useState(false);
   const [showDbFix, setShowDbFix] = useState(false);
 
   const refresh = async () => {
@@ -1900,11 +1945,58 @@ const AdminDashboard = ({ view, user, onUpdateUser }: { view: string, user: User
           <div className="flex justify-between items-center bg-gray-900 text-white p-4 rounded-lg shadow">
              <h1 className="text-2xl font-bold capitalize flex items-center gap-2">
                  {view}
+                 <span className="text-[10px] bg-green-500 text-white px-2 py-0.5 rounded-full font-normal lowercase flex items-center gap-1">
+                     <Lock size={10}/> admin
+                 </span>
              </h1>
              <div className="flex gap-2">
+                 {view === 'bookings' && (
+                     <button 
+                        onClick={() => setShowBookingForm(true)} 
+                        className="bg-yellow-500 text-black px-4 py-2 rounded-md font-bold text-sm hover:bg-yellow-400 transition flex items-center gap-2"
+                     >
+                        <Plus size={16}/> New Booking
+                     </button>
+                 )}
                  <button onClick={refresh} className="p-2 hover:bg-gray-700 rounded-full transition"><RefreshCw size={20}/></button>
              </div>
           </div>
+          
+          {showBookingForm && (
+              <div className="fixed inset-0 bg-white z-50 flex flex-col animate-[fadeIn_0.2s]">
+                  {/* Full Page Header */}
+                  <div className="flex justify-between items-center bg-gray-900 text-white p-4 shadow-lg sticky top-0 z-10">
+                      <div className="flex items-center gap-4">
+                          <button 
+                            onClick={() => setShowBookingForm(false)} 
+                            className="p-2 hover:bg-gray-700 rounded-full transition"
+                          >
+                              <ChevronLeft size={24}/>
+                          </button>
+                          <h2 className="text-xl font-bold">নতুন বুকিং এন্ট্রি (Admin Mode)</h2>
+                      </div>
+                      <button 
+                        onClick={() => setShowBookingForm(false)} 
+                        className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded font-bold text-sm transition"
+                      >
+                          Cancel
+                      </button>
+                  </div>
+
+                  {/* Full Page Content Area */}
+                  <div className="flex-1 overflow-y-auto bg-gray-50">
+                      <div className="max-w-5xl mx-auto p-4 md:p-8">
+                          <div className="bg-white rounded-xl shadow-xl overflow-hidden">
+                              <BookingForm user={user} onSuccess={() => {
+                                  setShowBookingForm(false);
+                                  refresh();
+                              }} />
+                          </div>
+                          <div className="h-10"></div> {/* Bottom spacing */}
+                      </div>
+                  </div>
+              </div>
+          )}
           
           {view === 'bookings' && (
               <div className="grid gap-3">
@@ -1939,6 +2031,17 @@ const AdminDashboard = ({ view, user, onUpdateUser }: { view: string, user: User
                             } catch (error: any) {
                                 console.error(error);
                                 throw error; // Re-throw to be caught by Modal
+                            }
+                        }}
+                        onDelete={async (id: string) => {
+                            try {
+                                await StorageService.deleteBooking(id);
+                                await refresh();
+                                alert("Booking deleted successfully");
+                            } catch (error: any) {
+                                console.error("Delete failed:", error);
+                                alert("Failed to delete booking: " + (error.message || "Unknown error"));
+                                throw error; // Re-throw so the modal knows it failed
                             }
                         }}
                   />}

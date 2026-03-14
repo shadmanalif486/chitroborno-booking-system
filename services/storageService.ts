@@ -214,6 +214,26 @@ export const StorageService = {
     if (error) throw new Error(error.message);
   },
 
+  deleteBooking: async (id: string) => {
+    // We use count: 'exact' to see if the row was actually deleted
+    const { error, count } = await supabase
+        .from('bookings')
+        .delete({ count: 'exact' })
+        .eq('id', id);
+    
+    if (error) {
+        console.error("Supabase Delete Error:", error);
+        throw new Error(`Database Error: ${error.message} (Code: ${error.code})`);
+    }
+
+    if (count === 0) {
+        // If count is 0, it means either the ID doesn't exist or RLS blocked it
+        throw new Error("Action failed: Either the booking was already deleted, or your account doesn't have permission to delete it. Please ensure you have run the SQL fix in Supabase.");
+    }
+
+    return true;
+  },
+
   // --- Assignments ---
 
   fetchAssignments: async (): Promise<WorkerAssignment[]> => {

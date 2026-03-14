@@ -12,8 +12,8 @@ const BookingForm: React.FC<Props> = ({ user, onSuccess }) => {
   const today = new Date().toISOString().split('T')[0];
 
   const initialFormState = {
-    clientName: user.name || '',
-    clientPhone: user.phone || '',
+    clientName: user.role === 'admin' ? '' : (user.name || ''),
+    clientPhone: user.role === 'admin' ? '' : (user.phone || ''),
     address: '',
     bookingDate: today,
     groomName: '',
@@ -31,6 +31,7 @@ const BookingForm: React.FC<Props> = ({ user, onSuccess }) => {
     paymentMethodNumber: '',
     dueAmount: 0,
     instantPhotoDelivery: false,
+    status: 'pending' as 'pending' | 'confirmed' | 'completed' | 'cancelled',
   };
 
   const [formData, setFormData] = useState(initialFormState);
@@ -91,7 +92,7 @@ const BookingForm: React.FC<Props> = ({ user, onSuccess }) => {
         return;
     }
 
-    if (!formData.paymentMethodNumber) {
+    if (!formData.paymentMethodNumber && user.role !== 'admin') {
         setErrorMessage("Please enter the Sender Number.");
         setLoading(false);
         window.scrollTo(0, 0);
@@ -108,18 +109,20 @@ const BookingForm: React.FC<Props> = ({ user, onSuccess }) => {
     try {
         console.log("Starting booking submission process...");
 
-        // 2. Profile Sync
-        const updatedUser = { 
-            ...user, 
-            name: formData.clientName || user.name, 
-            phone: formData.clientPhone || user.phone 
-        };
-        
-        try {
-            await StorageService.saveUser(updatedUser);
-            console.log("User profile synced successfully.");
-        } catch (profileError: any) {
-            console.warn("Profile sync warning:", profileError);
+        // 2. Profile Sync (ONLY for Clients, NOT for Admin)
+        if (user.role !== 'admin') {
+            const updatedUser = { 
+                ...user, 
+                name: formData.clientName || user.name, 
+                phone: formData.clientPhone || user.phone 
+            };
+            
+            try {
+                await StorageService.saveUser(updatedUser);
+                console.log("User profile synced successfully.");
+            } catch (profileError: any) {
+                console.warn("Profile sync warning:", profileError);
+            }
         }
 
         // 3. Prepare Booking Payload
@@ -143,8 +146,8 @@ const BookingForm: React.FC<Props> = ({ user, onSuccess }) => {
           totalPrice: total,
           advancePayment: parseNumber(formData.advancePayment),
           dueAmount: parseNumber(formData.dueAmount),
-          paymentMethodNumber: formData.paymentMethodNumber,
-          status: 'pending',
+          paymentMethodNumber: formData.paymentMethodNumber || (user.role === 'admin' ? 'ADMIN' : ''),
+          status: formData.status || 'pending',
           submissionDate: new Date().toISOString(),
           galleryLink: undefined,
           clientDeliveryDate: undefined,
@@ -221,8 +224,15 @@ const BookingForm: React.FC<Props> = ({ user, onSuccess }) => {
 
         <div>
           <label className="block text-sm font-medium text-gray-700">4. বুকিং তারিখ (Main Event Date) *</label>
-          <input readOnly type="date" name="bookingDate" value={formData.bookingDate} className="mt-1 block w-full border border-gray-300 rounded-md p-2 bg-gray-100 text-gray-500 cursor-not-allowed" />
-          <p className="text-[10px] text-gray-400 mt-1">বুকিং করার বর্তমান তারিখটি অটোমেটিক সেট করা হয়েছে।</p>
+          <input 
+            type="date" 
+            name="bookingDate" 
+            value={formData.bookingDate} 
+            onChange={handleChange}
+            readOnly={user.role !== 'admin'}
+            className={`mt-1 block w-full border border-gray-300 rounded-md p-2 ${user.role !== 'admin' ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : 'focus:ring-yellow-500 focus:border-yellow-500'}`} 
+          />
+          {user.role !== 'admin' && <p className="text-[10px] text-gray-400 mt-1">বুকিং করার বর্তমান তারিখটি অটোমেটিক সেট করা হয়েছে।</p>}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -305,6 +315,23 @@ const BookingForm: React.FC<Props> = ({ user, onSuccess }) => {
             <input type="number" name="dueAmount" value={formData.dueAmount} readOnly className="mt-1 block w-full border border-gray-300 bg-gray-100 text-gray-500 rounded-md p-2 cursor-not-allowed font-bold" />
           </div>
         </div>
+
+        {user.role === 'admin' && (
+            <div className="bg-blue-50 p-4 rounded-md border border-blue-100">
+                <label className="block text-sm font-bold text-blue-800 mb-2">Admin Only: Booking Status</label>
+                <select 
+                    name="status" 
+                    value={formData.status || 'pending'} 
+                    onChange={(e) => setFormData(prev => ({ ...prev, status: e.target.value as any }))}
+                    className="w-full border border-blue-300 rounded-md p-2 bg-white"
+                >
+                    <option value="pending">Pending</option>
+                    <option value="confirmed">Confirmed</option>
+                    <option value="completed">Completed</option>
+                    <option value="cancelled">Cancelled</option>
+                </select>
+            </div>
+        )}
 
         <div>
             <label className="block text-sm font-bold text-gray-700">Sender Number (Bkash/Nagad) *</label>
