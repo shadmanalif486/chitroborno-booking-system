@@ -385,6 +385,7 @@ const DashboardShell = ({ user, currentView, children, onLogout, onChangeView }:
            {user.role === UserRole.ADMIN && (
              <>
                <div onClick={() => handleNavClick('bookings')}><NavItem icon={<Calendar />} label="Bookings" open={isSidebarOpen} active={currentView === 'bookings'} /></div>
+               <div onClick={() => handleNavClick('calendar')}><NavItem icon={<CalendarDays />} label="Calendar" open={isSidebarOpen} active={currentView === 'calendar'} /></div>
                <div onClick={() => handleNavClick('clients')}><NavItem icon={<Users />} label="Clients" open={isSidebarOpen} active={currentView === 'clients'} /></div>
                <div onClick={() => handleNavClick('workers')}><NavItem icon={<Briefcase />} label="Workers" open={isSidebarOpen} active={currentView === 'workers'} /></div>
                <div onClick={() => handleNavClick('accounts')}><NavItem icon={<Calculator />} label="Accounts" open={isSidebarOpen} active={currentView === 'accounts'} /></div>
@@ -1916,6 +1917,84 @@ const SchemaCheck = () => {
     return <div className="bg-green-50 border-l-4 border-green-500 text-green-700 p-2 mb-4 rounded text-xs flex items-center gap-2"><CheckCircle size={14}/> Database Schema is Healthy</div>;
 };
 
+const CalendarView = ({ bookings, onSelectBooking }: { bookings: BookingData[]; onSelectBooking: (b: BookingData) => void }) => {
+    const [currentDate, setCurrentDate] = useState(new Date());
+    
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth();
+    
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const firstDayOfMonth = new Date(year, month, 1).getDay();
+    
+    const monthNames = ["January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"
+    ];
+    
+    const prevMonth = () => setCurrentDate(new Date(year, month - 1, 1));
+    const nextMonth = () => setCurrentDate(new Date(year, month + 1, 1));
+    
+    const days = [];
+    for (let i = 0; i < firstDayOfMonth; i++) {
+        days.push(<div key={`empty-${i}`} className="h-24 border border-gray-100 bg-gray-50"></div>);
+    }
+    
+    for (let d = 1; d <= daysInMonth; d++) {
+        const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        
+        // Find all events for this specific date across all bookings
+        const dayEvents: { clientName: string; eventType: string; id: string; booking: BookingData }[] = [];
+        bookings.forEach(b => {
+            if (b.holudDate === dateStr) dayEvents.push({ clientName: b.clientName, eventType: 'Holud', id: `${b.id}-holud`, booking: b });
+            if (b.weddingDate === dateStr) dayEvents.push({ clientName: b.clientName, eventType: 'Wedding', id: `${b.id}-wedding`, booking: b });
+            if (b.receptionDate === dateStr) dayEvents.push({ clientName: b.clientName, eventType: 'Reception', id: `${b.id}-reception`, booking: b });
+            if (b.otherEventDate === dateStr) dayEvents.push({ clientName: b.clientName, eventType: 'Other', id: `${b.id}-other`, booking: b });
+        });
+        
+        days.push(
+            <div key={d} className={`h-24 border border-gray-100 p-1 overflow-y-auto ${dayEvents.length > 0 ? 'bg-yellow-50' : 'bg-white'}`}>
+                <div className="flex justify-between items-start">
+                    <span className={`text-sm font-bold ${dayEvents.length > 0 ? 'text-yellow-600' : 'text-gray-400'}`}>{d}</span>
+                    {dayEvents.length > 0 && (
+                        <span className="bg-yellow-500 text-white text-[10px] px-1 rounded-full font-bold">
+                            {dayEvents.length}
+                        </span>
+                    )}
+                </div>
+                <div className="mt-1 space-y-0.5">
+                    {dayEvents.map(ev => (
+                        <div 
+                          key={ev.id} 
+                          onClick={() => onSelectBooking(ev.booking)}
+                          className="text-[8px] leading-tight bg-white border border-yellow-200 px-1 rounded text-gray-700 shadow-sm cursor-pointer hover:bg-yellow-100 transition"
+                        >
+                            <span className="font-bold text-yellow-600 block uppercase">{ev.eventType}</span>
+                            <span className="truncate block">{ev.clientName}</span>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        );
+    }
+    
+    return (
+        <div className="bg-white rounded-xl shadow-lg overflow-hidden">
+            <div className="bg-gray-900 text-white p-4 flex justify-between items-center">
+                <button onClick={prevMonth} className="p-2 hover:bg-gray-800 rounded-full transition"><ChevronLeft size={20}/></button>
+                <h3 className="text-xl font-bold">{monthNames[month]} {year}</h3>
+                <button onClick={nextMonth} className="p-2 hover:bg-gray-800 rounded-full transition"><ChevronRight size={20}/></button>
+            </div>
+            <div className="grid grid-cols-7 bg-gray-100 border-b">
+                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+                    <div key={day} className="py-2 text-center text-xs font-bold text-gray-500 uppercase">{day}</div>
+                ))}
+            </div>
+            <div className="grid grid-cols-7">
+                {days}
+            </div>
+        </div>
+    );
+};
+
 const AdminDashboard = ({ view, user, onUpdateUser }: { view: string, user: User, onUpdateUser: (u: User) => Promise<void> }) => {
   const [bookings, setBookings] = useState<BookingData[]>([]);
   const [workers, setWorkers] = useState<User[]>([]);
@@ -1939,6 +2018,46 @@ const AdminDashboard = ({ view, user, onUpdateUser }: { view: string, user: User
   if (view === 'accounts') return <AccountsDashboard />;
   if (view === 'workers' && selectedWorker) return <WorkerAssignmentsManager worker={selectedWorker} onBack={() => setSelectedWorker(null)} />;
   if (view === 'settings') return <ProfileSettings user={user} onUpdateUser={onUpdateUser} />;
+  if (view === 'calendar') return (
+      <div className="space-y-4">
+          <CalendarView bookings={bookings} onSelectBooking={setSelectedBooking} />
+          {selectedBooking && <BookingDetailsModal 
+                booking={selectedBooking} 
+                onClose={() => setSelectedBooking(null)} 
+                onUpdateStatus={async (updatedBooking: any) => { 
+                    try {
+                        await StorageService.updateBooking(updatedBooking); 
+                        await refresh(); 
+                        setSelectedBooking(null); 
+                    } catch (error: any) {
+                        console.error(error);
+                        throw error;
+                    }
+                }} 
+                onUpdateGallery={async (updatedBooking: BookingData) => { 
+                    try {
+                        await StorageService.updateBooking(updatedBooking); 
+                        await refresh();
+                        setSelectedBooking(updatedBooking);
+                    } catch (error: any) {
+                        console.error(error);
+                        throw error;
+                    }
+                }}
+                onDelete={async (id: string) => {
+                    try {
+                        await StorageService.deleteBooking(id);
+                        await refresh();
+                        alert("Booking deleted successfully");
+                    } catch (error: any) {
+                        console.error("Delete failed:", error);
+                        alert("Failed to delete booking: " + (error.message || "Unknown error"));
+                        throw error;
+                    }
+                }}
+          />}
+      </div>
+  );
 
   return (
       <div className="space-y-4">
