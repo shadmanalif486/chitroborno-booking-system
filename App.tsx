@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, ErrorInfo, ReactNode } from 'react';
+import React, { useState, useEffect, useRef, ErrorInfo, ReactNode, useMemo } from 'react';
 import { User, UserRole, BookingData, WorkerAssignment, isWorker } from './types';
 import { StorageService } from './services/storageService';
 import { supabase } from './lib/supabase';
@@ -686,11 +686,14 @@ const AccountsDashboard = () => {
     const [workerStats, setWorkerStats] = useState<any[]>([]);
     const [allBookings, setAllBookings] = useState<BookingData[]>([]);
     const [allAssignments, setAllAssignments] = useState<WorkerAssignment[]>([]);
+    const [allUsers, setAllUsers] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [tab, setTab] = useState<'overview' | 'clients' | 'workers'>('overview');
     const [selectedClient, setSelectedClient] = useState<any | null>(null);
     const [selectedWorker, setSelectedWorker] = useState<any | null>(null);
     const [viewAssignment, setViewAssignment] = useState<WorkerAssignment | null>(null);
+    const [selectedMonth, setSelectedMonth] = useState<string>('all');
+    const [availableMonths, setAvailableMonths] = useState<string[]>([]);
 
     useEffect(() => {
         const load = async () => {
@@ -700,76 +703,108 @@ const AccountsDashboard = () => {
             
             setAllBookings(bookings);
             setAllAssignments(assignments);
-            
-            // Overall Stats
-            const totalCollected = bookings.reduce((sum, b) => sum + (b.totalPrice - b.dueAmount), 0);
-            const totalBookingValue = bookings.reduce((sum, b) => sum + b.totalPrice, 0);
-            const totalDue = bookings.reduce((sum, b) => sum + b.dueAmount, 0);
-            // Use paymentAmount (Total Contract) as Expense to show "Net Profit" after all obligations
-            const totalExpense = assignments.reduce((sum, a) => sum + (a.paymentAmount || 0), 0);
-            
-            setStats({
-                income: totalCollected,
-                expense: totalExpense,
-                profit: totalBookingValue - totalExpense, // Total Profit based on Contract Value
-                due: totalDue
-            });
+            setAllUsers(users);
 
-            // Client Stats
-            const cStats: any = {};
+            const months = new Set<string>();
             bookings.forEach(b => {
-                if (!cStats[b.clientId]) {
-                    const client = users.find(u => u.id === b.clientId);
-                    cStats[b.clientId] = {
-                        id: b.clientId,
-                        name: client ? client.name : 'Unknown Client',
-                        phone: client ? client.phone : '',
-                        totalContract: 0,
-                        paid: 0,
-                        due: 0,
-                        bookingsCount: 0
-                    };
+                if (b.bookingDate) {
+                    const match = b.bookingDate.match(/^\d{4}-\d{2}/);
+                    if (match) months.add(match[0]);
                 }
-                cStats[b.clientId].totalContract += b.totalPrice;
-                cStats[b.clientId].paid += (b.totalPrice - b.dueAmount);
-                cStats[b.clientId].due += b.dueAmount;
-                cStats[b.clientId].bookingsCount += 1;
             });
-            setClientStats(Object.values(cStats).sort((a: any, b: any) => b.due - a.due)); // Sort by highest due
-
-            // Worker Stats
-            const wStats: any = {};
             assignments.forEach(a => {
-                if (!wStats[a.workerId]) {
-                    const worker = users.find(u => u.id === a.workerId);
-                    wStats[a.workerId] = {
-                        id: a.workerId,
-                        name: worker ? worker.name : 'Unknown Worker',
-                        role: worker ? worker.role : '',
-                        totalContract: 0,
-                        paid: 0,
-                        due: 0,
-                        assignmentsCount: 0
-                    };
+                if (a.eventDate) {
+                    const match = a.eventDate.match(/^\d{4}-\d{2}/);
+                    if (match) months.add(match[0]);
                 }
-                wStats[a.workerId].totalContract += a.paymentAmount;
-                wStats[a.workerId].paid += (a.paidAmount || 0);
-                wStats[a.workerId].due += (a.paymentAmount - (a.paidAmount || 0));
-                wStats[a.workerId].assignmentsCount += 1;
             });
-            setWorkerStats(Object.values(wStats).sort((a: any, b: any) => b.due - a.due));
-
+            setAvailableMonths(Array.from(months).sort().reverse());
+            
             setLoading(false);
         };
         load();
     }, []);
+
+    const filteredBookings = useMemo(() => {
+        return selectedMonth === 'all' 
+            ? allBookings 
+            : allBookings.filter(b => b.bookingDate && b.bookingDate.startsWith(selectedMonth));
+    }, [allBookings, selectedMonth]);
+
+    const filteredAssignments = useMemo(() => {
+        return selectedMonth === 'all'
+            ? allAssignments
+            : allAssignments.filter(a => a.eventDate && a.eventDate.startsWith(selectedMonth));
+    }, [allAssignments, selectedMonth]);
+
+    useEffect(() => {
+        if (loading) return;
+
+        // Overall Stats
+        const totalCollected = filteredBookings.reduce((sum, b) => sum + (b.totalPrice - b.dueAmount), 0);
+        const totalBookingValue = filteredBookings.reduce((sum, b) => sum + b.totalPrice, 0);
+        const totalDue = filteredBookings.reduce((sum, b) => sum + b.dueAmount, 0);
+        const totalExpense = filteredAssignments.reduce((sum, a) => sum + (a.paymentAmount || 0), 0);
+        
+        setStats({
+            income: totalCollected,
+            expense: totalExpense,
+            profit: totalBookingValue - totalExpense,
+            due: totalDue
+        });
+
+        // Client Stats
+        const cStats: any = {};
+        filteredBookings.forEach(b => {
+            if (!cStats[b.clientId]) {
+                const client = allUsers.find(u => u.id === b.clientId);
+                cStats[b.clientId] = {
+                    id: b.clientId,
+                    name: client ? client.name : 'Unknown Client',
+                    phone: client ? client.phone : '',
+                    totalContract: 0,
+                    paid: 0,
+                    due: 0,
+                    bookingsCount: 0
+                };
+            }
+            cStats[b.clientId].totalContract += b.totalPrice;
+            cStats[b.clientId].paid += (b.totalPrice - b.dueAmount);
+            cStats[b.clientId].due += b.dueAmount;
+            cStats[b.clientId].bookingsCount += 1;
+        });
+        setClientStats(Object.values(cStats).sort((a: any, b: any) => b.due - a.due));
+
+        // Worker Stats
+        const wStats: any = {};
+        filteredAssignments.forEach(a => {
+            if (!wStats[a.workerId]) {
+                const worker = allUsers.find(u => u.id === a.workerId);
+                wStats[a.workerId] = {
+                    id: a.workerId,
+                    name: worker ? worker.name : 'Unknown Worker',
+                    role: worker ? worker.role : '',
+                    totalContract: 0,
+                    paid: 0,
+                    due: 0,
+                    assignmentsCount: 0
+                };
+            }
+            wStats[a.workerId].totalContract += a.paymentAmount;
+            wStats[a.workerId].paid += (a.paidAmount || 0);
+            wStats[a.workerId].due += (a.paymentAmount - (a.paidAmount || 0));
+            wStats[a.workerId].assignmentsCount += 1;
+        });
+        setWorkerStats(Object.values(wStats).sort((a: any, b: any) => b.due - a.due));
+
+    }, [filteredBookings, filteredAssignments, allUsers, loading]);
 
     if (loading) return <div>Loading Accounts...</div>;
 
     // --- Detail Views ---
 
     if (selectedClient) {
-        const clientBookings = allBookings.filter(b => b.clientId === selectedClient.id);
+        const clientBookings = filteredBookings.filter(b => b.clientId === selectedClient.id);
         return (
             <div className="space-y-6 animate-[fadeIn_0.3s]">
                 <button onClick={() => setSelectedClient(null)} className="flex items-center gap-2 text-gray-600 hover:text-black font-bold mb-4">
@@ -827,7 +862,7 @@ const AccountsDashboard = () => {
     }
 
     if (selectedWorker) {
-        const workerAssignments = allAssignments.filter(a => a.workerId === selectedWorker.id);
+        const workerAssignments = filteredAssignments.filter(a => a.workerId === selectedWorker.id);
         return (
             <div className="space-y-6 animate-[fadeIn_0.3s]">
                 {viewAssignment && <AssignmentDetailsModal assignment={viewAssignment} onClose={() => setViewAssignment(null)} />}
@@ -927,7 +962,22 @@ const AccountsDashboard = () => {
 
     return (
         <div className="space-y-6">
-            <h2 className="text-2xl font-bold">Accounts Overview</h2>
+            <div className="flex justify-between items-center">
+                <h2 className="text-2xl font-bold">Accounts Overview</h2>
+                <div className="flex items-center gap-2">
+                    <label className="text-sm font-bold text-gray-600">Filter by Month:</label>
+                    <select 
+                        value={selectedMonth} 
+                        onChange={(e) => setSelectedMonth(e.target.value)}
+                        className="border border-gray-300 rounded-md p-2 text-sm font-bold"
+                    >
+                        <option value="all">All Time</option>
+                        {availableMonths.map(m => (
+                            <option key={m} value={m}>{new Date(m + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</option>
+                        ))}
+                    </select>
+                </div>
+            </div>
             
             {/* Summary Cards */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
