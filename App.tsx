@@ -726,7 +726,7 @@ const AssignmentDetailsModal = ({ assignment, onClose }: { assignment: WorkerAss
 };
 
 const AccountsDashboard = () => {
-    const [stats, setStats] = useState({ income: 0, expense: 0, profit: 0, due: 0 });
+    const [stats, setStats] = useState({ income: 0, collected: 0, expense: 0, profit: 0, due: 0 });
     const [clientStats, setClientStats] = useState<any[]>([]);
     const [workerStats, setWorkerStats] = useState<any[]>([]);
     const [allBookings, setAllBookings] = useState<BookingData[]>([]);
@@ -752,16 +752,25 @@ const AccountsDashboard = () => {
 
             const months = new Set<string>();
             bookings.forEach(b => {
-                if (b.bookingDate) {
-                    const match = b.bookingDate.match(/^\d{4}-\d{2}/);
-                    if (match) months.add(match[0]);
-                }
+                const eventDates = [b.holudDate, b.weddingDate, b.receptionDate, b.otherEventDate].filter(Boolean);
+                const dates = eventDates.length > 0 ? eventDates : [b.bookingDate].filter(Boolean);
+                dates.forEach(d => {
+                    if (d) {
+                        const match = d.match(/^\d{4}-\d{2}/);
+                        if (match) months.add(match[0]);
+                    }
+                });
             });
             assignments.forEach(a => {
-                if (a.eventDate) {
-                    const match = a.eventDate.match(/^\d{4}-\d{2}/);
-                    if (match) months.add(match[0]);
-                }
+                const dates = a.eventSchedule && a.eventSchedule.some(s => s.date)
+                    ? a.eventSchedule.map(s => s.date).filter(Boolean)
+                    : [a.eventDate].filter(Boolean);
+                dates.forEach(d => {
+                    if (d) {
+                        const match = d.match(/^\d{4}-\d{2}/);
+                        if (match) months.add(match[0]);
+                    }
+                });
             });
             setAvailableMonths(Array.from(months).sort().reverse());
             
@@ -773,13 +782,22 @@ const AccountsDashboard = () => {
     const filteredBookings = useMemo(() => {
         return selectedMonth === 'all' 
             ? allBookings 
-            : allBookings.filter(b => b.bookingDate && b.bookingDate.startsWith(selectedMonth));
+            : allBookings.filter(b => {
+                const eventDates = [b.holudDate, b.weddingDate, b.receptionDate, b.otherEventDate].filter(Boolean);
+                const dates = eventDates.length > 0 ? eventDates : [b.bookingDate].filter(Boolean);
+                return dates.some(d => d && d.startsWith(selectedMonth));
+            });
     }, [allBookings, selectedMonth]);
 
     const filteredAssignments = useMemo(() => {
         return selectedMonth === 'all'
             ? allAssignments
-            : allAssignments.filter(a => a.eventDate && a.eventDate.startsWith(selectedMonth));
+            : allAssignments.filter(a => {
+                const dates = a.eventSchedule && a.eventSchedule.some(s => s.date)
+                    ? a.eventSchedule.map(s => s.date).filter(Boolean)
+                    : [a.eventDate].filter(Boolean);
+                return dates.some(d => d && d.startsWith(selectedMonth));
+            });
     }, [allAssignments, selectedMonth]);
 
     useEffect(() => {
@@ -792,7 +810,8 @@ const AccountsDashboard = () => {
         const totalExpense = filteredAssignments.reduce((sum, a) => sum + (a.paymentAmount || 0), 0);
         
         setStats({
-            income: totalCollected,
+            income: totalBookingValue,
+            collected: totalCollected,
             expense: totalExpense,
             profit: totalBookingValue - totalExpense,
             due: totalDue
@@ -1025,10 +1044,14 @@ const AccountsDashboard = () => {
             </div>
             
             {/* Summary Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
                 <div className="bg-green-100 p-6 rounded-lg text-center">
                     <h3 className="text-green-800 font-bold uppercase text-xs">Total Income</h3>
                     <p className="text-3xl font-bold text-green-900">৳{stats.income.toLocaleString()}</p>
+                </div>
+                <div className="bg-teal-100 p-6 rounded-lg text-center">
+                    <h3 className="text-teal-800 font-bold uppercase text-xs">Total Collected</h3>
+                    <p className="text-3xl font-bold text-teal-900">৳{stats.collected.toLocaleString()}</p>
                 </div>
                 <div className="bg-red-100 p-6 rounded-lg text-center">
                     <h3 className="text-red-800 font-bold uppercase text-xs">Total Expense</h3>
