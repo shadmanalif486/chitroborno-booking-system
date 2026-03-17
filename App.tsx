@@ -4,6 +4,7 @@ import { StorageService } from './services/storageService';
 import { supabase } from './lib/supabase';
 import BookingForm from './components/BookingForm';
 import ProfileSettings from './components/ProfileSettings';
+import { DriveGallery } from './components/DriveGallery';
 import { 
   Camera, 
   Calendar, 
@@ -217,7 +218,7 @@ const AuthPage = ({ onAutoLogin }: { onAutoLogin: (u: User) => void }) => {
   };
 
   return (
-    <div className="min-h-screen bg-black flex items-center justify-center p-4 relative">
+    <div className="min-h-screen bg-black flex flex-col items-center justify-center p-4 relative">
       
       <div className="bg-white rounded-xl shadow-2xl p-8 max-w-md w-full relative z-10">
         <div className="text-center mb-6">
@@ -374,6 +375,7 @@ const DashboardShell = ({ user, currentView, children, onLogout, onChangeView }:
                <div onClick={() => handleNavClick('book')}><NavItem icon={<Plus />} label="New Booking" open={isSidebarOpen} active={currentView === 'book'} /></div>
                <div onClick={() => handleNavClick('invoice')}><NavItem icon={<FileText />} label="Invoice" open={isSidebarOpen} active={currentView === 'invoice'} /></div>
                <div onClick={() => handleNavClick('gallery')}><NavItem icon={<ImageIcon />} label="Gallery" open={isSidebarOpen} active={currentView === 'gallery'} /></div>
+               <div onClick={() => handleNavClick('other-events')}><NavItem icon={<FolderOpen />} label="Other Events Photos" open={isSidebarOpen} active={currentView === 'other-events'} /></div>
              </>
           )}
           {isWorker(user.role) && (
@@ -425,6 +427,7 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
   const [videoGalleryLink, setVideoGalleryLink] = useState(booking.videoGalleryLink || '');
   const [clientDeliveryDate, setClientDeliveryDate] = useState(booking.clientDeliveryDate || '');
   const [videoDeliveryDate, setVideoDeliveryDate] = useState(booking.videoDeliveryDate || '');
+  const [eventPin, setEventPin] = useState(booking.eventPin || '');
   
   // Payment State
   const [totalPrice, setTotalPrice] = useState(booking.totalPrice);
@@ -443,7 +446,8 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
               status, 
               totalPrice, 
               advancePayment, 
-              dueAmount 
+              dueAmount,
+              eventPin
           });
           alert("Status & Payment Updated");
       } catch (e) { alert("Error updating status"); }
@@ -458,7 +462,8 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
               galleryLink,
               videoGalleryLink,
               clientDeliveryDate,
-              videoDeliveryDate
+              videoDeliveryDate,
+              eventPin
           });
           alert("Gallery Info Updated");
       } catch (e) { alert("Error updating gallery info"); }
@@ -609,6 +614,11 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
                           <div>
                               <label className="block text-xs font-bold mb-1">Video Delivery Date</label>
                               <input type="date" className="w-full border p-2 rounded" value={videoDeliveryDate} onChange={e => setVideoDeliveryDate(e.target.value)} />
+                          </div>
+                          <div className="col-span-1 md:col-span-2">
+                              <label className="block text-xs font-bold mb-1 text-purple-800">Event PIN (For Guest Access)</label>
+                              <input type="text" className="w-full border p-2 rounded uppercase" value={eventPin} onChange={e => setEventPin(e.target.value)} placeholder="e.g. KARIM2026" />
+                              <p className="text-xs text-gray-500 mt-1">Guests can use this PIN to view photos/videos without signing up.</p>
                           </div>
                       </div>
                       <button onClick={handleGalleryUpdate} disabled={loading} className="mt-4 bg-blue-600 text-white px-6 py-2 rounded font-bold">Save Deliverables Info</button>
@@ -1162,11 +1172,26 @@ const AccountsDashboard = () => {
 
 const ClientDashboard = ({ user, currentView, onChangeView, onUpdateUser }: any) => {
     const [bookings, setBookings] = useState<BookingData[]>([]);
+    const [otherEvents, setOtherEvents] = useState<BookingData[]>([]);
+    const [openGalleryUrl, setOpenGalleryUrl] = useState<string | null>(null);
+    const [galleryTitle, setGalleryTitle] = useState<string>('');
+    const [eventPins, setEventPins] = useState<Record<string, string>>({});
+    const [unlockedEvents, setUnlockedEvents] = useState<Record<string, boolean>>({});
+    const [pinErrors, setPinErrors] = useState<Record<string, string>>({});
     
     useEffect(() => {
         if (currentView === 'my-bookings' || currentView === 'gallery' || currentView === 'invoice') {
             StorageService.fetchBookings().then(all => {
                 setBookings(all.filter(b => b.clientId === user.id));
+            });
+        } else if (currentView === 'other-events') {
+            StorageService.fetchBookings().then(all => {
+                // Filter events that have at least one gallery link and are not the user's own
+                const publicEvents = all.filter(b => 
+                    b.clientId !== user.id && 
+                    (b.galleryLink || b.videoGalleryLink)
+                );
+                setOtherEvents(publicEvents);
             });
         }
     }, [currentView, user.id]);
@@ -1348,7 +1373,15 @@ const ClientDashboard = ({ user, currentView, onChangeView, onUpdateUser }: any)
                             <div className="bg-gray-50 p-4 rounded text-center">
                                 <h4 className="font-bold text-gray-700 mb-2 flex items-center justify-center gap-2"><ImageIcon size={18}/> Photography</h4>
                                 {b.galleryLink ? (
-                                    <a href={b.galleryLink} target="_blank" rel="noreferrer" className="inline-block bg-black text-white px-4 py-2 rounded text-sm font-bold hover:bg-gray-800">View Photos</a>
+                                    <button 
+                                        onClick={() => {
+                                            setGalleryTitle(`${b.eventLocation} - Photos`);
+                                            setOpenGalleryUrl(b.galleryLink || '');
+                                        }} 
+                                        className="inline-block bg-black text-white px-4 py-2 rounded text-sm font-bold hover:bg-gray-800"
+                                    >
+                                        View Photos
+                                    </button>
                                 ) : (
                                     <p className="text-sm text-gray-500 italic">Photos not yet available.</p>
                                 )}
@@ -1358,7 +1391,15 @@ const ClientDashboard = ({ user, currentView, onChangeView, onUpdateUser }: any)
                             <div className="bg-gray-50 p-4 rounded text-center">
                                 <h4 className="font-bold text-gray-700 mb-2 flex items-center justify-center gap-2"><Video size={18}/> Cinematography</h4>
                                 {b.videoGalleryLink ? (
-                                    <a href={b.videoGalleryLink} target="_blank" rel="noreferrer" className="inline-block bg-red-600 text-white px-4 py-2 rounded text-sm font-bold hover:bg-red-700">Watch Video</a>
+                                    <button 
+                                        onClick={() => {
+                                            setGalleryTitle(`${b.eventLocation} - Videos`);
+                                            setOpenGalleryUrl(b.videoGalleryLink || '');
+                                        }} 
+                                        className="inline-block bg-red-600 text-white px-4 py-2 rounded text-sm font-bold hover:bg-red-700"
+                                    >
+                                        Watch Video
+                                    </button>
                                 ) : (
                                     <p className="text-sm text-gray-500 italic">Video not yet available.</p>
                                 )}
@@ -1368,8 +1409,111 @@ const ClientDashboard = ({ user, currentView, onChangeView, onUpdateUser }: any)
                     </div>
                 ))}
                  {bookings.length === 0 && <p className="text-gray-500">No active bookings found.</p>}
+                 
+                 {openGalleryUrl && (
+                     <DriveGallery 
+                         folderUrl={openGalleryUrl} 
+                         title={galleryTitle}
+                         onClose={() => setOpenGalleryUrl(null)} 
+                     />
+                 )}
             </div>
          );
+    }
+    
+    if (currentView === 'other-events') {
+        return (
+            <div className="space-y-4">
+                <h2 className="text-2xl font-bold mb-4 flex items-center gap-2"><FolderOpen /> Other Events Photos</h2>
+                <p className="text-gray-600 mb-6">Browse photos and videos from other public events.</p>
+                
+                {otherEvents.length === 0 ? (
+                    <div className="text-center py-10 bg-white rounded shadow">
+                        <p className="text-gray-500">No other public events available right now.</p>
+                    </div>
+                ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {otherEvents.map(b => {
+                            const isUnlocked = !b.eventPin || unlockedEvents[b.id];
+                            return (
+                                <div key={b.id} className="bg-white p-6 rounded-xl shadow-md border border-gray-100 hover:shadow-lg transition-shadow">
+                                    <div className="flex items-center justify-center w-12 h-12 bg-yellow-100 text-yellow-600 rounded-full mb-4">
+                                        <Heart size={24} />
+                                    </div>
+                                    <h3 className="font-bold text-xl text-gray-800 mb-1">
+                                        {b.groomName && b.brideName ? `${b.groomName} & ${b.brideName}` : b.eventLocation || 'Wedding Event'}
+                                    </h3>
+                                    <p className="text-sm text-gray-500 mb-4 flex items-center gap-1"><Calendar size={14}/> {b.bookingDate}</p>
+                                    
+                                    {!isUnlocked ? (
+                                        <div className="mt-4 pt-4 border-t border-gray-100 flex flex-col gap-2">
+                                            <p className="text-xs text-gray-500 mb-1">Enter PIN to unlock gallery</p>
+                                            <div className="flex gap-2">
+                                                <input 
+                                                    type="text" 
+                                                    placeholder="Event PIN"
+                                                    className="flex-1 border p-2 rounded text-sm uppercase outline-none focus:ring-2 focus:ring-yellow-400"
+                                                    value={eventPins[b.id] || ''}
+                                                    onChange={e => setEventPins({...eventPins, [b.id]: e.target.value})}
+                                                />
+                                                <button 
+                                                    className="bg-black text-white px-3 py-2 rounded text-sm font-bold hover:bg-gray-800 transition"
+                                                    onClick={() => {
+                                                        const enteredPin = eventPins[b.id]?.trim().toUpperCase();
+                                                        if (enteredPin === b.eventPin?.toUpperCase()) {
+                                                            setUnlockedEvents({...unlockedEvents, [b.id]: true});
+                                                            setPinErrors({...pinErrors, [b.id]: ''});
+                                                        } else {
+                                                            setPinErrors({...pinErrors, [b.id]: 'Invalid PIN'});
+                                                        }
+                                                    }}
+                                                >
+                                                    Unlock
+                                                </button>
+                                            </div>
+                                            {pinErrors[b.id] && <p className="text-red-500 text-xs">{pinErrors[b.id]}</p>}
+                                        </div>
+                                    ) : (
+                                        <div className="flex flex-col gap-2 mt-4 pt-4 border-t border-gray-100">
+                                            {b.galleryLink && (
+                                                <button 
+                                                    onClick={() => {
+                                                        setGalleryTitle(`${b.groomName} & ${b.brideName} - Photos`);
+                                                        setOpenGalleryUrl(b.galleryLink || '');
+                                                    }} 
+                                                    className="w-full flex items-center justify-center gap-2 bg-gray-900 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-gray-800 transition"
+                                                >
+                                                    <ImageIcon size={16}/> View Photos
+                                                </button>
+                                            )}
+                                            {b.videoGalleryLink && (
+                                                <button 
+                                                    onClick={() => {
+                                                        setGalleryTitle(`${b.groomName} & ${b.brideName} - Videos`);
+                                                        setOpenGalleryUrl(b.videoGalleryLink || '');
+                                                    }} 
+                                                    className="w-full flex items-center justify-center gap-2 bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-red-700 transition"
+                                                >
+                                                    <Video size={16}/> Watch Video
+                                                </button>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+                
+                {openGalleryUrl && (
+                    <DriveGallery 
+                        folderUrl={openGalleryUrl} 
+                        title={galleryTitle}
+                        onClose={() => setOpenGalleryUrl(null)} 
+                    />
+                )}
+            </div>
+        );
     }
     
     if (currentView === 'settings') {
@@ -2229,6 +2373,7 @@ const App = () => {
   const [user, setUser] = useState<User | null>(null);
   const [currentView, setCurrentView] = useState('book'); // Default view
   const [loading, setLoading] = useState(true);
+  const [guestBooking, setGuestBooking] = useState<BookingData | null>(null);
 
   useEffect(() => {
     // Check local storage or supabase session on mount
@@ -2264,10 +2409,96 @@ const App = () => {
   const handleLogout = async () => {
       await supabase.auth.signOut();
       setUser(null);
+      setGuestBooking(null);
       setCurrentView('login');
   };
 
   if (loading) return <div className="flex h-screen items-center justify-center"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-black"></div></div>;
+
+  if (guestBooking) {
+      return (
+          <ErrorBoundary>
+              <div className="min-h-screen bg-gray-50 flex flex-col">
+                  <header className="bg-white shadow-sm p-4 flex justify-between items-center sticky top-0 z-10">
+                      <div className="flex items-center gap-2">
+                          <ImageIcon className="text-yellow-500" size={24} />
+                          <h2 className="text-xl font-bold text-gray-800">Guest Gallery</h2>
+                      </div>
+                      <button onClick={() => setGuestBooking(null)} className="text-gray-600 hover:text-black flex items-center gap-2 font-medium">
+                          <LogOut size={18} /> Exit
+                      </button>
+                  </header>
+                  <main className="p-4 md:p-8 flex-grow max-w-6xl mx-auto w-full">
+                      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-8 text-center">
+                          <h1 className="text-3xl font-bold text-gray-800 mb-2">{guestBooking.eventTitle || 'Event Gallery'}</h1>
+                          <p className="text-gray-500">
+                              {guestBooking.brideName && guestBooking.groomName 
+                                  ? `${guestBooking.brideName} & ${guestBooking.groomName}'s Wedding`
+                                  : 'Event Photos & Videos'}
+                          </p>
+                          <div className="mt-4 inline-flex items-center gap-2 bg-yellow-50 text-yellow-800 px-4 py-2 rounded-full text-sm font-bold border border-yellow-200">
+                              <MapPin size={16} /> {guestBooking.eventLocation || 'Location N/A'}
+                          </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                          {/* Photos */}
+                          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden flex flex-col">
+                              <div className="bg-blue-50 p-4 border-b border-blue-100 flex items-center gap-3">
+                                  <ImageIcon className="text-blue-600" size={24} />
+                                  <h3 className="text-lg font-bold text-blue-900">Photo Gallery</h3>
+                              </div>
+                              <div className="p-6 flex-grow flex flex-col items-center justify-center text-center">
+                                  {guestBooking.galleryLink ? (
+                                      <>
+                                          <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mb-4">
+                                              <ImageIcon size={32} className="text-blue-600" />
+                                          </div>
+                                          <p className="text-gray-600 mb-6">View and download high-quality photos from the event.</p>
+                                          <a href={guestBooking.galleryLink} target="_blank" rel="noopener noreferrer" className="bg-blue-600 text-white px-8 py-3 rounded-full font-bold hover:bg-blue-700 transition shadow-md flex items-center gap-2">
+                                              <ExternalLink size={18} /> Open Photos
+                                          </a>
+                                      </>
+                                  ) : (
+                                      <div className="text-gray-400 flex flex-col items-center">
+                                          <Clock size={48} className="mb-4 opacity-50" />
+                                          <p>Photos are being processed and will be available soon.</p>
+                                      </div>
+                                  )}
+                              </div>
+                          </div>
+
+                          {/* Videos */}
+                          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden flex flex-col">
+                              <div className="bg-purple-50 p-4 border-b border-purple-100 flex items-center gap-3">
+                                  <Video className="text-purple-600" size={24} />
+                                  <h3 className="text-lg font-bold text-purple-900">Video Gallery</h3>
+                              </div>
+                              <div className="p-6 flex-grow flex flex-col items-center justify-center text-center">
+                                  {guestBooking.videoGalleryLink ? (
+                                      <>
+                                          <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mb-4">
+                                              <Video size={32} className="text-purple-600" />
+                                          </div>
+                                          <p className="text-gray-600 mb-6">Watch the cinematic highlights and full event videos.</p>
+                                          <a href={guestBooking.videoGalleryLink} target="_blank" rel="noopener noreferrer" className="bg-purple-600 text-white px-8 py-3 rounded-full font-bold hover:bg-purple-700 transition shadow-md flex items-center gap-2">
+                                              <ExternalLink size={18} /> Open Videos
+                                          </a>
+                                      </>
+                                  ) : (
+                                      <div className="text-gray-400 flex flex-col items-center">
+                                          <Clock size={48} className="mb-4 opacity-50" />
+                                          <p>Videos are being edited and will be available soon.</p>
+                                      </div>
+                                  )}
+                              </div>
+                          </div>
+                      </div>
+                  </main>
+              </div>
+          </ErrorBoundary>
+      );
+  }
 
   if (!user) {
       return <AuthPage onAutoLogin={handleLogin} />;

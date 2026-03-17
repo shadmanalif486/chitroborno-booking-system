@@ -52,6 +52,7 @@ export interface BookingData {
   videoDeliveryDate?: string; // Video Delivery Date
   assignedWorkers?: string[]; // IDs of workers
   instantPhotoDelivery?: boolean; // New: Instant Photo Delivery Option
+  eventPin?: string; // New: Event PIN for guest access
 }
 
 export interface WorkerAssignment {
