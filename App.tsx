@@ -1196,6 +1196,58 @@ const ClientDashboard = ({ user, currentView, onChangeView, onUpdateUser }: any)
         }
     }, [currentView, user.id]);
 
+    useEffect(() => {
+        // Request notification permission
+        if ('Notification' in window && Notification.permission !== 'granted' && Notification.permission !== 'denied') {
+            Notification.requestPermission();
+        }
+
+        // Setup real-time listener for this user's bookings
+        const channel = supabase
+            .channel('public:bookings')
+            .on(
+                'postgres_changes',
+                {
+                    event: 'UPDATE',
+                    schema: 'public',
+                    table: 'bookings',
+                    filter: `client_id=eq.${user.id}`
+                },
+                (payload) => {
+                    const newBooking = payload.new;
+                    const oldBooking = payload.old;
+                    
+                    // Check if status changed
+                    if (newBooking.status !== oldBooking.status) {
+                        if ('Notification' in window && Notification.permission === 'granted') {
+                            new Notification('Booking Update', {
+                                body: `Your booking status is now: ${newBooking.status}`,
+                            });
+                        }
+                    }
+                    
+                    // Check if gallery link was added
+                    if (newBooking.gallery_link !== oldBooking.gallery_link && newBooking.gallery_link) {
+                        if ('Notification' in window && Notification.permission === 'granted') {
+                            new Notification('Photos Ready!', {
+                                body: `Your event photos are now available in the gallery.`,
+                            });
+                        }
+                    }
+
+                    // Refresh bookings list
+                    StorageService.fetchBookings().then(all => {
+                        setBookings(all.filter(b => b.clientId === user.id));
+                    });
+                }
+            )
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
+    }, [user.id]);
+
     if (currentView === 'book') {
         return <BookingForm user={user} onSuccess={() => onChangeView('my-bookings')} />;
     }
