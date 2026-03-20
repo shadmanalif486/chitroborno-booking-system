@@ -53,6 +53,7 @@ export interface BookingData {
   assignedWorkers?: string[]; // IDs of workers
   instantPhotoDelivery?: boolean; // New: Instant Photo Delivery Option
   eventPin?: string; // New: Event PIN for guest access
+  packageName?: string; // Selected package name
 }
 
 export interface WorkerAssignment {

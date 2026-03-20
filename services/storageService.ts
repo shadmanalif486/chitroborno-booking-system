@@ -41,7 +41,8 @@ const mapBooking = (b: any): BookingData => ({
   videoGalleryLink: b.video_gallery_link,
   videoDeliveryDate: b.video_delivery_date,
   instantPhotoDelivery: b.instant_photo_delivery, // Map from DB
-  eventPin: b.event_pin
+  eventPin: b.event_pin,
+  packageName: b.package_name
 });
 
 const mapAssignment = (a: any): WorkerAssignment => ({
@@ -70,6 +71,38 @@ const toNullable = (val: string | number | undefined | null) => {
 };
 
 export const StorageService = {
+  // --- Packages ---
+  fetchPackages: async (): Promise<any[]> => {
+    try {
+      const { data, error } = await supabase.from('packages_data').select('data').limit(1).single();
+      if (error) {
+        if (error.code === 'PGRST116') return []; // No rows found
+        console.error('Error fetching packages:', error);
+        return [];
+      }
+      return data?.data || [];
+    } catch (e) {
+      console.error('Failed to fetch packages:', e);
+      return [];
+    }
+  },
+
+  updatePackages: async (packagesData: any[]): Promise<void> => {
+    try {
+      const { data: existing } = await supabase.from('packages_data').select('id').limit(1).single();
+      if (existing) {
+        const { error } = await supabase.from('packages_data').update({ data: packagesData, updated_at: new Date().toISOString() }).eq('id', existing.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from('packages_data').insert([{ data: packagesData }]);
+        if (error) throw error;
+      }
+    } catch (e) {
+      console.error('Failed to update packages:', e);
+      throw e;
+    }
+  },
+
   // --- Users (Profiles) ---
   
   fetchUsers: async (): Promise<User[]> => {
@@ -151,7 +184,8 @@ export const StorageService = {
       video_gallery_link: toNullable(booking.videoGalleryLink),
       video_delivery_date: toNullable(booking.videoDeliveryDate),
       instant_photo_delivery: booking.instantPhotoDelivery || false,
-      event_pin: toNullable(booking.eventPin)
+      event_pin: toNullable(booking.eventPin),
+      package_name: toNullable(booking.packageName)
     };
 
     console.log("Submitting payload to Supabase:", payload);
@@ -201,7 +235,8 @@ export const StorageService = {
       due_amount: booking.dueAmount,
       payment_method_number: booking.paymentMethodNumber,
       instant_photo_delivery: booking.instantPhotoDelivery || false,
-      event_pin: toNullable(booking.eventPin)
+      event_pin: toNullable(booking.eventPin),
+      package_name: toNullable(booking.packageName)
     };
 
     if (booking.status === 'completed') {

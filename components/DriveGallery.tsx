@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Download, X, CheckSquare, Square, Image as ImageIcon, Video, Loader2, Play, Folder, ArrowLeft } from 'lucide-react';
+import { Download, X, CheckSquare, Square, Image as ImageIcon, Video, Loader2, Play, Folder, ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import { fetchDriveFiles, extractFolderId, DriveFile, getDownloadUrl } from '../services/googleDriveService';
@@ -17,10 +17,136 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
   const [downloading, setDownloading] = useState(false);
   const [previewFile, setPreviewFile] = useState<DriveFile | null>(null);
-  
+  const touchStartRef = React.useRef<number | null>(null);
+  const touchEndRef = React.useRef<number | null>(null);
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [folderHistory, setFolderHistory] = useState<string[]>([]);
   const [folderNames, setFolderNames] = useState<Record<string, string>>({});
+
+  const stateRef = React.useRef({ previewFile, folderHistory, onClose });
+  useEffect(() => {
+    stateRef.current = { previewFile, folderHistory, onClose };
+  }, [previewFile, folderHistory, onClose]);
+
+  const handleBackClick = () => {
+    if (folderHistory.length > 0) {
+      const newHistory = [...folderHistory];
+      const previousFolderId = newHistory.pop();
+      setFolderHistory(newHistory);
+      setCurrentFolderId(previousFolderId || null);
+      setSelectedFiles(new Set());
+    }
+  };
+
+  // Handle hardware back button for mobile
+  useEffect(() => {
+    const onPopState = (e: PopStateEvent) => {
+      const { previewFile, folderHistory, onClose } = stateRef.current;
+      if (previewFile) {
+        // If preview is open, close preview but prevent gallery from closing
+        setPreviewFile(null);
+        // Push state back so the gallery remains in history
+        window.history.pushState({ modal: 'gallery' }, '');
+      } else if (folderHistory.length > 0) {
+        // If in a subfolder, go back to parent folder
+        setFolderHistory(prev => {
+          const newHistory = [...prev];
+          const previousFolderId = newHistory.pop();
+          setCurrentFolderId(previousFolderId || null);
+          setSelectedFiles(new Set());
+          return newHistory;
+        });
+        // Push state back so the gallery remains in history
+        window.history.pushState({ modal: 'gallery' }, '');
+      } else {
+        // Otherwise close the gallery
+        onClose();
+      }
+    };
+    
+    // Only push state if we aren't already in the gallery state
+    if (!window.history.state || window.history.state.modal !== 'gallery') {
+      window.history.pushState({ modal: 'gallery' }, '');
+    }
+    
+    window.addEventListener('popstate', onPopState);
+    
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+    };
+  }, []); // Empty dependency array to prevent history loops
+
+  const handleClose = () => {
+    if (window.history.state && window.history.state.modal === 'gallery') {
+      window.history.back(); // This triggers popstate, which calls onClose
+    } else {
+      onClose();
+    }
+  };
+
+  // Minimum swipe distance (in px)
+  const minSwipeDistance = 50;
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    touchEndRef.current = null; // otherwise the swipe is fired even with usual touch events
+    touchStartRef.current = e.targetTouches[0].clientX;
+  };
+
+  const onTouchMove = (e: React.TouchEvent) => {
+    touchEndRef.current = e.targetTouches[0].clientX;
+  };
+
+  const onTouchEndHandler = () => {
+    if (!touchStartRef.current || !touchEndRef.current) return;
+    const distance = touchStartRef.current - touchEndRef.current;
+    const isLeftSwipe = distance > minSwipeDistance;
+    const isRightSwipe = distance < -minSwipeDistance;
+    
+    if (isLeftSwipe) {
+      handleNext();
+    } else if (isRightSwipe) {
+      handlePrev();
+    }
+    
+    // Reset values
+    touchStartRef.current = null;
+    touchEndRef.current = null;
+  };
+
+  const handlePrev = () => {
+    if (!previewFile) return;
+    const currentIndex = files.findIndex(f => f.id === previewFile.id);
+    if (currentIndex > 0) {
+      // Find previous non-folder file
+      for (let i = currentIndex - 1; i >= 0; i--) {
+        if (files[i].mimeType !== 'application/vnd.google-apps.folder') {
+          setPreviewFile(files[i]);
+          return;
+        }
+      }
+    }
+  };
+
+  const handleNext = () => {
+    if (!previewFile) return;
+    const currentIndex = files.findIndex(f => f.id === previewFile.id);
+    if (currentIndex < files.length - 1) {
+      // Find next non-folder file
+      for (let i = currentIndex + 1; i < files.length; i++) {
+        if (files[i].mimeType !== 'application/vnd.google-apps.folder') {
+          setPreviewFile(files[i]);
+          return;
+        }
+      }
+    }
+  };
+
+  useEffect(() => {
+    console.log("DriveGallery mounted with folderUrl:", folderUrl);
+    return () => {
+      console.log("DriveGallery unmounted");
+    };
+  }, [folderUrl]);
 
   useEffect(() => {
     const initialFolderId = extractFolderId(folderUrl);
@@ -69,16 +195,6 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
     setSelectedFiles(new Set());
   };
 
-  const handleBackClick = () => {
-    if (folderHistory.length > 0) {
-      const newHistory = [...folderHistory];
-      const previousFolderId = newHistory.pop();
-      setFolderHistory(newHistory);
-      setCurrentFolderId(previousFolderId || null);
-      setSelectedFiles(new Set());
-    }
-  };
-
   const toggleSelect = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     const newSelected = new Set(selectedFiles);
@@ -98,6 +214,27 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
     }
   };
 
+  const downloadFile = async (file: DriveFile) => {
+    try {
+      // Use API download URL directly for fetch to avoid CORS issues with webContentLink
+      const downloadUrl = getDownloadUrl(file.id);
+      const response = await fetch(downloadUrl);
+      if (!response.ok) throw new Error('Network response was not ok');
+      const blob = await response.blob();
+      saveAs(blob, file.name);
+    } catch (fetchErr) {
+      console.error('Fetch download failed, falling back to link:', fetchErr);
+      // Fallback if fetch fails
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = file.webContentLink || getDownloadUrl(file.id);
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+  };
+
   const downloadSelected = async () => {
     if (selectedFiles.size === 0) return;
     
@@ -106,10 +243,8 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
       const filesToDownload = Array.from(selectedFiles).map(id => files.find(f => f.id === id)).filter(Boolean) as DriveFile[];
       
       for (let i = 0; i < filesToDownload.length; i++) {
-        const file = filesToDownload[i];
-        const response = await fetch(getDownloadUrl(file.id));
-        const blob = await response.blob();
-        saveAs(blob, file.name);
+        await downloadFile(filesToDownload[i]);
+        
         // Small delay to prevent browser from blocking multiple downloads
         if (i < filesToDownload.length - 1) {
           await new Promise(resolve => setTimeout(resolve, 500));
@@ -133,7 +268,7 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
   };
 
   return (
-    <div className="fixed inset-0 bg-black/90 z-50 flex flex-col">
+    <div className="fixed inset-0 bg-black/90 z-50 flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       {/* Header */}
       <div className="flex items-center justify-between p-4 bg-black/50 text-white border-b border-white/10">
         <div className="flex items-center gap-3">
@@ -175,7 +310,7 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
               </button>
             </>
           )}
-          <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-full transition">
+          <button onClick={handleClose} className="p-2 hover:bg-white/10 rounded-full transition">
             <X size={24} />
           </button>
         </div>
@@ -271,19 +406,19 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
 
       {/* Preview Modal */}
       {previewFile && (
-        <div className="fixed inset-0 z-[60] bg-black flex flex-col">
-          <div className="flex items-center justify-between p-4 bg-gradient-to-b from-black/80 to-transparent text-white absolute top-0 left-0 right-0 z-10">
+        <div 
+          className="fixed inset-0 z-[60] bg-black flex flex-col touch-none pt-[env(safe-area-inset-top)]"
+          onTouchStart={onTouchStart}
+          onTouchMove={onTouchMove}
+          onTouchEnd={onTouchEndHandler}
+        >
+          <div className="flex items-center justify-between p-4 bg-gradient-to-b from-black/80 to-transparent text-white absolute top-[env(safe-area-inset-top)] left-0 right-0 z-10">
             <p className="truncate max-w-md">{previewFile.name}</p>
             <div className="flex items-center gap-4">
               <button 
-                onClick={async () => {
-                  try {
-                    const response = await fetch(getDownloadUrl(previewFile.id));
-                    const blob = await response.blob();
-                    saveAs(blob, previewFile.name);
-                  } catch (e) {
-                    alert('Download failed');
-                  }
+                onClick={(e) => {
+                  e.preventDefault();
+                  downloadFile(previewFile);
                 }}
                 className="p-2 hover:bg-white/10 rounded-full transition"
                 title="Download"
@@ -296,22 +431,39 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
             </div>
           </div>
 
-          <div className="flex-1 flex items-center justify-center p-4 sm:p-12">
+          <div className="flex-1 flex items-center justify-center p-4 sm:p-12 relative pb-[env(safe-area-inset-bottom)]">
+            {/* Prev Button */}
+            <button 
+              onClick={handlePrev}
+              className="absolute left-4 top-1/2 -translate-y-1/2 p-2 bg-black/50 hover:bg-black/80 text-white rounded-full transition z-20 hidden sm:block"
+            >
+              <ChevronLeft size={32} />
+            </button>
+
             {previewFile.mimeType.includes('video') ? (
               <video 
                 src={getDownloadUrl(previewFile.id)} 
                 controls 
                 autoPlay 
-                className="max-w-full max-h-full rounded shadow-2xl"
+                className="max-w-full max-h-full rounded shadow-2xl pointer-events-auto"
               />
             ) : (
               <img 
                 src={getHighResImage(previewFile)} 
                 alt={previewFile.name}
-                className="max-w-full max-h-full object-contain rounded shadow-2xl"
+                className="max-w-full max-h-full object-contain rounded shadow-2xl pointer-events-none"
                 referrerPolicy="no-referrer"
+                draggable={false}
               />
             )}
+
+            {/* Next Button */}
+            <button 
+              onClick={handleNext}
+              className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-black/50 hover:bg-black/80 text-white rounded-full transition z-20 hidden sm:block"
+            >
+              <ChevronRight size={32} />
+            </button>
           </div>
         </div>
       )}

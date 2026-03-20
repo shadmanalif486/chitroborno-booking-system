@@ -6,9 +6,10 @@ import { ChevronDown, ChevronUp, AlertCircle } from 'lucide-react';
 interface Props {
   user: User;
   onSuccess: () => void;
+  selectedPackage?: string;
 }
 
-const BookingForm: React.FC<Props> = ({ user, onSuccess }) => {
+const BookingForm: React.FC<Props> = ({ user, onSuccess, selectedPackage }) => {
   const today = new Date().toISOString().split('T')[0];
 
   const initialFormState = {
@@ -32,6 +33,7 @@ const BookingForm: React.FC<Props> = ({ user, onSuccess }) => {
     dueAmount: 0,
     instantPhotoDelivery: false,
     status: 'pending' as 'pending' | 'confirmed' | 'completed' | 'cancelled',
+    packageName: selectedPackage || '',
   };
 
   const [formData, setFormData] = useState(initialFormState);
@@ -153,7 +155,8 @@ const BookingForm: React.FC<Props> = ({ user, onSuccess }) => {
           clientDeliveryDate: undefined,
           videoGalleryLink: undefined,
           videoDeliveryDate: undefined,
-          instantPhotoDelivery: formData.instantPhotoDelivery
+          instantPhotoDelivery: formData.instantPhotoDelivery,
+          packageName: formData.packageName
         };
 
         // 4. Submit to Supabase
@@ -206,6 +209,19 @@ const BookingForm: React.FC<Props> = ({ user, onSuccess }) => {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
+        {formData.packageName && (
+          <div className="bg-blue-50 p-4 rounded-md border border-blue-200 mb-4">
+            <label className="block text-sm font-medium text-blue-800">Selected Package</label>
+            <input 
+              type="text" 
+              name="packageName" 
+              value={formData.packageName} 
+              readOnly 
+              className="mt-1 block w-full bg-transparent border-none p-0 text-lg font-bold text-blue-900 focus:ring-0 cursor-default" 
+            />
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700">1. ক্লায়েন্টের নাম *</label>
