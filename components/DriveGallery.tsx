@@ -223,21 +223,28 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
       return;
     }
 
-    // Fallback for Android WebViews without custom interface
-    if (navigator.userAgent.match(/Android/i)) {
-      const iframe = document.createElement('iframe');
-      iframe.style.display = 'none';
-      iframe.src = file.webContentLink || downloadUrl;
-      document.body.appendChild(iframe);
-      setTimeout(() => document.body.removeChild(iframe), 10000);
-      return;
-    }
-
     try {
       // Use API download URL directly for fetch to avoid CORS issues with webContentLink
       const response = await fetch(downloadUrl);
       if (!response.ok) throw new Error('Network response was not ok');
       const blob = await response.blob();
+
+      // Fallback for Android WebViews without custom interface (using Web Share API)
+      if (navigator.userAgent.match(/Android/i)) {
+        const fileObj = new File([blob], file.name, { type: blob.type || 'image/jpeg' });
+        if (navigator.canShare && navigator.canShare({ files: [fileObj] })) {
+          try {
+            await navigator.share({
+              files: [fileObj],
+              title: file.name
+            });
+            return;
+          } catch (e) {
+            console.log('Share cancelled or failed', e);
+          }
+        }
+      }
+
       saveAs(blob, file.name);
     } catch (fetchErr) {
       console.error('Fetch download failed, falling back to link:', fetchErr);
@@ -246,6 +253,7 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
       a.style.display = 'none';
       a.href = file.webContentLink || downloadUrl;
       a.download = file.name;
+      a.target = '_blank';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -259,6 +267,30 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
     try {
       const filesToDownload = Array.from(selectedFiles).map(id => files.find(f => f.id === id)).filter(Boolean) as DriveFile[];
       
+      // Android WebView Workaround for multiple files (using Web Share API)
+      if (navigator.userAgent.match(/Android/i)) {
+        try {
+          const fileObjs: File[] = [];
+          for (const f of filesToDownload) {
+            const res = await fetch(getDownloadUrl(f.id));
+            const blob = await res.blob();
+            fileObjs.push(new File([blob], f.name, { type: blob.type || 'image/jpeg' }));
+          }
+
+          if (navigator.canShare && navigator.canShare({ files: fileObjs })) {
+            await navigator.share({
+              files: fileObjs,
+              title: 'Downloaded Photos'
+            });
+            setDownloading(false);
+            setSelectedFiles(new Set());
+            return;
+          }
+        } catch (e) {
+          console.log('Multi-share failed, falling back to individual', e);
+        }
+      }
+
       for (let i = 0; i < filesToDownload.length; i++) {
         await downloadFile(filesToDownload[i]);
         
