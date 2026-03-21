@@ -119,52 +119,6 @@ const AuthPage = ({ onAutoLogin }: { onAutoLogin: (u: User) => void }) => {
   const [error, setError] = useState<string | ReactNode>('');
   const [loading, setLoading] = useState(false);
 
-  // PWA Install Prompt Logic
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
-  const [showInstallPopup, setShowInstallPopup] = useState(false);
-
-  useEffect(() => {
-    const handleBeforeInstallPrompt = (e: any) => {
-      e.preventDefault();
-      setDeferredPrompt(e);
-    };
-
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-
-    // Show popup logic - independent of the event to ensure it shows on all mobile browsers
-    const storedCount = parseInt(localStorage.getItem('pwa_prompt_count') || '0');
-    const lastPromptTime = parseInt(localStorage.getItem('pwa_last_prompt_time') || '0');
-    const now = Date.now();
-    
-    // Show if count < 3 and at least 1 minute has passed since last prompt
-    if (storedCount < 3 && (now - lastPromptTime > 60000)) {
-      const timer = setTimeout(() => {
-        setShowInstallPopup(true);
-        const newCount = storedCount + 1;
-        localStorage.setItem('pwa_prompt_count', newCount.toString());
-        localStorage.setItem('pwa_last_prompt_time', now.toString());
-      }, 5000); // Show after 5 seconds
-      return () => clearTimeout(timer);
-    }
-
-    return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-    };
-  }, []);
-
-  const handleInstallClick = async () => {
-    if (deferredPrompt) {
-      deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
-      console.log(`User response to the install prompt: ${outcome}`);
-      setDeferredPrompt(null);
-    } else {
-      // Fallback for iOS or browsers that don't support beforeinstallprompt
-      alert("To add to Home Screen:\n1. Open Browser Menu (3 dots or Share)\n2. Select 'Add to Home Screen' / 'Install App'");
-    }
-    setShowInstallPopup(false);
-  };
-
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -282,35 +236,6 @@ const AuthPage = ({ onAutoLogin }: { onAutoLogin: (u: User) => void }) => {
   return (
     <div className="min-h-screen bg-black flex flex-col items-center justify-center p-4 relative">
       
-        {/* PWA Install Popup - Home Screen Shortcut */}
-        {showInstallPopup && (
-          <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-80 bg-white rounded-xl shadow-2xl border-2 border-yellow-500 p-5 z-[100] animate-[bounceIn_0.5s]">
-            <div className="flex justify-between items-start mb-3">
-              <div className="bg-yellow-100 p-2 rounded-lg">
-                <Smartphone className="text-yellow-600" size={24} />
-              </div>
-              <button onClick={() => setShowInstallPopup(false)} className="text-gray-400 hover:text-gray-600">
-                <X size={20} />
-              </button>
-            </div>
-            <h3 className="font-bold text-gray-900 text-lg mb-4">Install App</h3>
-            <div className="flex gap-2">
-              <button 
-                onClick={handleInstallClick}
-                className="flex-1 bg-black text-white py-2 rounded-lg font-bold text-sm hover:bg-gray-800 transition flex items-center justify-center gap-2"
-              >
-                <DownloadCloud size={16} /> Install App
-              </button>
-              <button 
-                onClick={() => setShowInstallPopup(false)}
-                className="px-4 py-2 text-gray-500 font-bold text-sm hover:bg-gray-100 rounded-lg transition"
-              >
-                Later
-              </button>
-            </div>
-          </div>
-        )}
-
       <div className="bg-white rounded-xl shadow-2xl p-8 max-w-md w-full relative z-10">
         <div className="text-center mb-6">
           <h1 className="text-3xl font-bold font-['Hind_Siliguri'] text-gray-900">চিত্রবর্ণ - Chitroborno</h1>
@@ -2741,6 +2666,52 @@ const App = () => {
   const [loading, setLoading] = useState(true);
   const [guestBooking, setGuestBooking] = useState<BookingData | null>(null);
 
+  // PWA Install Prompt Logic
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [showInstallPopup, setShowInstallPopup] = useState(false);
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e: any) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+
+    // Show popup logic - independent of the event to ensure it shows on all mobile browsers
+    const storedCount = parseInt(localStorage.getItem('pwa_prompt_count') || '0');
+    const lastPromptTime = parseInt(localStorage.getItem('pwa_last_prompt_time') || '0');
+    const now = Date.now();
+    
+    // Show if count < 3 and at least 1 minute has passed since last prompt
+    if (storedCount < 3 && (now - lastPromptTime > 60000)) {
+      const timer = setTimeout(() => {
+        setShowInstallPopup(true);
+        const newCount = storedCount + 1;
+        localStorage.setItem('pwa_prompt_count', newCount.toString());
+        localStorage.setItem('pwa_last_prompt_time', now.toString());
+      }, 5000); // Show after 5 seconds
+      return () => clearTimeout(timer);
+    }
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    };
+  }, []);
+
+  const handleInstallClick = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      console.log(`User response to the install prompt: ${outcome}`);
+      setDeferredPrompt(null);
+    } else {
+      // Fallback for iOS or browsers that don't support beforeinstallprompt
+      alert("To add to Home Screen:\n1. Open Browser Menu (3 dots or Share)\n2. Select 'Add to Home Screen' / 'Install App'");
+    }
+    setShowInstallPopup(false);
+  };
+
   useEffect(() => {
     // Check local storage or supabase session on mount
     const checkSession = async () => {
@@ -2779,11 +2750,43 @@ const App = () => {
       setCurrentView('login');
   };
 
+  const renderInstallPopup = () => {
+    if (!showInstallPopup) return null;
+    return (
+      <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-80 bg-white rounded-xl shadow-2xl border-2 border-yellow-500 p-5 z-[100] animate-[bounceIn_0.5s]">
+        <div className="flex justify-between items-start mb-3">
+          <div className="bg-yellow-100 p-2 rounded-lg">
+            <Smartphone className="text-yellow-600" size={24} />
+          </div>
+          <button onClick={() => setShowInstallPopup(false)} className="text-gray-400 hover:text-gray-600">
+            <X size={20} />
+          </button>
+        </div>
+        <h3 className="font-bold text-gray-900 text-lg mb-4">Install App</h3>
+        <div className="flex gap-2">
+          <button 
+            onClick={handleInstallClick}
+            className="flex-1 bg-black text-white py-2 rounded-lg font-bold text-sm hover:bg-gray-800 transition flex items-center justify-center gap-2"
+          >
+            <DownloadCloud size={16} /> Install App
+          </button>
+          <button 
+            onClick={() => setShowInstallPopup(false)}
+            className="px-4 py-2 text-gray-500 font-bold text-sm hover:bg-gray-100 rounded-lg transition"
+          >
+            Later
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   if (loading) return <div className="flex h-screen items-center justify-center"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-black"></div></div>;
 
   if (guestBooking) {
       return (
           <ErrorBoundary>
+              {renderInstallPopup()}
               <div className="min-h-screen bg-gray-50 flex flex-col">
                   <header className="bg-white shadow-sm p-4 flex justify-between items-center sticky top-0 z-10">
                       <div className="flex items-center gap-2">
@@ -2867,11 +2870,17 @@ const App = () => {
   }
 
   if (!user) {
-      return <AuthPage onAutoLogin={handleLogin} />;
+      return (
+        <>
+          {renderInstallPopup()}
+          <AuthPage onAutoLogin={handleLogin} />
+        </>
+      );
   }
 
   return (
     <ErrorBoundary>
+      {renderInstallPopup()}
       <DashboardShell user={user} currentView={currentView} onLogout={handleLogout} onChangeView={setCurrentView}>
          {user.role === UserRole.ADMIN ? (
              <AdminDashboard 
