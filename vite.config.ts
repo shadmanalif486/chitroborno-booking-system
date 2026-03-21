@@ -15,11 +15,15 @@ export default defineConfig(({ mode }) => {
         tailwindcss(),
       ],
       build: {
-        chunkSizeWarningLimit: 1000,
+        chunkSizeWarningLimit: 1600,
         rollupOptions: {
           output: {
-            manualChunks: {
-              'vendor': ['react', 'react-dom', 'lucide-react', '@supabase/supabase-js']
+            manualChunks(id) {
+              if (id.includes('node_modules')) {
+                if (id.includes('lucide-react')) return 'icons';
+                if (id.includes('@supabase')) return 'supabase';
+                return 'vendor';
+              }
             }
           }
         }
