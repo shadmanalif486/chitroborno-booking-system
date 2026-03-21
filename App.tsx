@@ -12,6 +12,7 @@ declare global {
   interface Window {
     Android?: {
       showNotification: (title: string, message: string) => void;
+      downloadFile: (url: string, filename: string) => void;
     };
   }
 }

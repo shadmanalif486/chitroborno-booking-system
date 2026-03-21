@@ -215,9 +215,26 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
   };
 
   const downloadFile = async (file: DriveFile) => {
+    const downloadUrl = getDownloadUrl(file.id);
+
+    // If running inside Android WebView with our interface, use native DownloadManager
+    if (window.Android && window.Android.downloadFile) {
+      window.Android.downloadFile(downloadUrl, file.name);
+      return;
+    }
+
+    // Fallback for Android WebViews without custom interface
+    if (navigator.userAgent.match(/Android/i)) {
+      const iframe = document.createElement('iframe');
+      iframe.style.display = 'none';
+      iframe.src = file.webContentLink || downloadUrl;
+      document.body.appendChild(iframe);
+      setTimeout(() => document.body.removeChild(iframe), 10000);
+      return;
+    }
+
     try {
       // Use API download URL directly for fetch to avoid CORS issues with webContentLink
-      const downloadUrl = getDownloadUrl(file.id);
       const response = await fetch(downloadUrl);
       if (!response.ok) throw new Error('Network response was not ok');
       const blob = await response.blob();
@@ -227,7 +244,7 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
       // Fallback if fetch fails
       const a = document.createElement('a');
       a.style.display = 'none';
-      a.href = file.webContentLink || getDownloadUrl(file.id);
+      a.href = file.webContentLink || downloadUrl;
       a.download = file.name;
       document.body.appendChild(a);
       a.click();
