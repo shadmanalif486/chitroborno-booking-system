@@ -83,7 +83,7 @@ const ProfileSettings = ({ user, onUpdateUser, onClose }: ProfileSettingsProps) 
                 <div>
                     <label className="block text-sm font-bold text-gray-700 mb-1">Full Name</label>
                     <input 
-                        className="w-full border p-3 rounded-lg focus:ring-2 focus:ring-black outline-none transition" 
+                        className="w-full border border-gray-300 p-3 rounded-lg focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none transition" 
                         value={name} 
                         onChange={e => setName(e.target.value)} 
                         placeholder="Enter your full name"
@@ -93,7 +93,7 @@ const ProfileSettings = ({ user, onUpdateUser, onClose }: ProfileSettingsProps) 
                 <div>
                     <label className="block text-sm font-bold text-gray-700 mb-1">WhatsApp Number</label>
                     <input 
-                        className="w-full border p-3 rounded-lg focus:ring-2 focus:ring-black outline-none transition" 
+                        className="w-full border border-gray-300 p-3 rounded-lg focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none transition" 
                         value={phone} 
                         onChange={e => setPhone(e.target.value)} 
                         placeholder="Enter your WhatsApp number"

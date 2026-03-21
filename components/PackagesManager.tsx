@@ -10,11 +10,11 @@ const PackageEditor: React.FC<{ pkg: PackageDetail, onChange: (field: keyof Pack
         <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 mr-4">
           <div>
             <label className="block text-xs font-bold text-gray-500 mb-1">Package Name</label>
-            <input type="text" value={pkg.name} onChange={e => onChange('name', e.target.value)} className="w-full border p-2 rounded focus:ring-2 focus:ring-yellow-400 outline-none" />
+            <input type="text" value={pkg.name} onChange={e => onChange('name', e.target.value)} className="w-full border border-gray-300 p-2 rounded focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" />
           </div>
           <div>
             <label className="block text-xs font-bold text-gray-500 mb-1">Price</label>
-            <input type="text" value={pkg.price} onChange={e => onChange('price', e.target.value)} className="w-full border p-2 rounded focus:ring-2 focus:ring-yellow-400 outline-none" />
+            <input type="text" value={pkg.price} onChange={e => onChange('price', e.target.value)} className="w-full border border-gray-300 p-2 rounded focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" />
           </div>
         </div>
         <button onClick={onRemove} className="text-red-500 hover:bg-red-50 p-2 rounded transition" title="Remove Package">
@@ -30,7 +30,7 @@ const PackageEditor: React.FC<{ pkg: PackageDetail, onChange: (field: keyof Pack
               const newFeats = [...pkg.features];
               newFeats[idx] = e.target.value;
               onChange('features', newFeats);
-            }} className="flex-1 border p-2 rounded text-sm focus:ring-2 focus:ring-yellow-400 outline-none" />
+            }} className="flex-1 border border-gray-300 p-2 rounded text-sm focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" />
             <button onClick={() => {
               const newFeats = [...pkg.features];
               newFeats.splice(idx, 1);

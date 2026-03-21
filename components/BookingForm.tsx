@@ -225,17 +225,17 @@ const BookingForm: React.FC<Props> = ({ user, onSuccess, selectedPackage }) => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700">1. ক্লায়েন্টের নাম *</label>
-            <input required type="text" name="clientName" value={formData.clientName} onChange={handleChange} className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-yellow-500 focus:border-yellow-500" />
+            <input required type="text" name="clientName" value={formData.clientName} onChange={handleChange} className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none" />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">2. ক্লায়েন্টের WhatsApp নম্বর *</label>
-            <input required type="tel" name="clientPhone" value={formData.clientPhone} onChange={handleChange} className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-yellow-500 focus:border-yellow-500" />
+            <input required type="tel" name="clientPhone" value={formData.clientPhone} onChange={handleChange} className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none" />
           </div>
         </div>
 
         <div>
           <label className="block text-sm font-medium text-gray-700">3. ঠিকানা *</label>
-          <textarea required name="address" value={formData.address} onChange={handleChange} className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-yellow-500 focus:border-yellow-500" rows={2}></textarea>
+          <textarea required name="address" value={formData.address} onChange={handleChange} className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none" rows={2}></textarea>
         </div>
 
         <div>
@@ -246,7 +246,7 @@ const BookingForm: React.FC<Props> = ({ user, onSuccess, selectedPackage }) => {
             value={formData.bookingDate} 
             onChange={handleChange}
             readOnly={user.role !== 'admin'}
-            className={`mt-1 block w-full border border-gray-300 rounded-md p-2 ${user.role !== 'admin' ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : 'focus:ring-yellow-500 focus:border-yellow-500'}`} 
+            className={`mt-1 block w-full border border-gray-300 rounded-md p-2 ${user.role !== 'admin' ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : 'focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none'}`} 
           />
           {user.role !== 'admin' && <p className="text-[10px] text-gray-400 mt-1">বুকিং করার বর্তমান তারিখটি অটোমেটিক সেট করা হয়েছে।</p>}
         </div>
@@ -254,50 +254,50 @@ const BookingForm: React.FC<Props> = ({ user, onSuccess, selectedPackage }) => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700">5. বরের নাম</label>
-            <input type="text" name="groomName" value={formData.groomName} onChange={handleChange} className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-yellow-500 focus:border-yellow-500" />
+            <input type="text" name="groomName" value={formData.groomName} onChange={handleChange} className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none" />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">6. কনের নাম</label>
-            <input type="text" name="brideName" value={formData.brideName} onChange={handleChange} className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-yellow-500 focus:border-yellow-500" />
+            <input type="text" name="brideName" value={formData.brideName} onChange={handleChange} className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none" />
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 bg-gray-50 p-3 rounded">
           <div>
             <label className="block text-xs font-bold text-gray-500 uppercase">7. গায়ে হলুদের তারিখ</label>
-            <input type="date" name="holudDate" value={formData.holudDate} onChange={handleChange} className="mt-1 block w-full border border-gray-300 rounded-md p-2" />
+            <input type="date" name="holudDate" value={formData.holudDate} onChange={handleChange} className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none" />
           </div>
           <div>
             <label className="block text-xs font-bold text-gray-500 uppercase">8. বিয়ের তারিখ</label>
-            <input type="date" name="weddingDate" value={formData.weddingDate} onChange={handleChange} className="mt-1 block w-full border border-gray-300 rounded-md p-2" />
+            <input type="date" name="weddingDate" value={formData.weddingDate} onChange={handleChange} className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none" />
           </div>
           <div>
             <label className="block text-xs font-bold text-gray-500 uppercase">9. রিসেপশনের তারিখ</label>
-            <input type="date" name="receptionDate" value={formData.receptionDate} onChange={handleChange} className="mt-1 block w-full border border-gray-300 rounded-md p-2" />
+            <input type="date" name="receptionDate" value={formData.receptionDate} onChange={handleChange} className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none" />
           </div>
           <div>
             <label className="block text-xs font-bold text-gray-500 uppercase">10. অন্যান্য</label>
-            <input type="date" name="otherEventDate" value={formData.otherEventDate} onChange={handleChange} className="mt-1 block w-full border border-gray-300 rounded-md p-2" />
+            <input type="date" name="otherEventDate" value={formData.otherEventDate} onChange={handleChange} className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none" />
           </div>
         </div>
 
         <div>
           <label className="block text-sm font-medium text-gray-700">11. অনুষ্ঠানের স্থান (Event Location)</label>
-          <input type="text" name="eventLocation" value={formData.eventLocation} onChange={handleChange} className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-yellow-500 focus:border-yellow-500" />
+          <input type="text" name="eventLocation" value={formData.eventLocation} onChange={handleChange} className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none" />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700">12. ফটোগ্রাফার সংখ্যা</label>
-            <input type="text" name="photographerCount" value={formData.photographerCount} onChange={handleChange} placeholder="e.g. 2" className="mt-1 block w-full border border-gray-300 rounded-md p-2" />
+            <input type="text" name="photographerCount" value={formData.photographerCount} onChange={handleChange} placeholder="e.g. 2" className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none" />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">13. সিনেমাটোগ্রাফার সংখ্যা</label>
-            <input type="text" name="cinematographerCount" value={formData.cinematographerCount} onChange={handleChange} placeholder="e.g. 1" className="mt-1 block w-full border border-gray-300 rounded-md p-2" />
+            <input type="text" name="cinematographerCount" value={formData.cinematographerCount} onChange={handleChange} placeholder="e.g. 1" className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none" />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">14. ড্রোন (দিন/সংখ্যা)</label>
-            <input type="text" name="droneDuration" value={formData.droneDuration} onChange={handleChange} placeholder="e.g. 2 Days" className="mt-1 block w-full border border-gray-300 rounded-md p-2" />
+            <input type="text" name="droneDuration" value={formData.droneDuration} onChange={handleChange} placeholder="e.g. 2 Days" className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none" />
           </div>
         </div>
 
@@ -320,15 +320,15 @@ const BookingForm: React.FC<Props> = ({ user, onSuccess, selectedPackage }) => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-green-50 p-4 rounded-md border border-green-100">
           <div>
             <label className="block text-sm font-bold text-gray-700">15. মোট মূল্য (Total Price) *</label>
-            <input required type="number" name="totalPrice" value={formData.totalPrice} onChange={handleChange} placeholder="0" className="mt-1 block w-full border border-gray-300 rounded-md p-2" />
+            <input required type="number" name="totalPrice" value={formData.totalPrice} onChange={handleChange} placeholder="0" className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none" />
           </div>
           <div>
             <label className="block text-sm font-bold text-gray-700">16. অগ্রিম পরিশোধ (Advance) *</label>
-            <input required type="number" name="advancePayment" value={formData.advancePayment} onChange={handleChange} placeholder="0" className="mt-1 block w-full border border-gray-300 rounded-md p-2" />
+            <input required type="number" name="advancePayment" value={formData.advancePayment} onChange={handleChange} placeholder="0" className="mt-1 block w-full border border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none" />
           </div>
           <div>
             <label className="block text-sm font-bold text-gray-700">17. বাকি টাকা (Due)</label>
-            <input type="number" name="dueAmount" value={formData.dueAmount} readOnly className="mt-1 block w-full border border-gray-300 bg-gray-100 text-gray-500 rounded-md p-2 cursor-not-allowed font-bold" />
+            <input type="number" name="dueAmount" value={formData.dueAmount} readOnly className="mt-1 block w-full border border-gray-300 bg-gray-100 text-gray-500 rounded-md p-2 cursor-not-allowed font-bold outline-none" />
           </div>
         </div>
 
@@ -339,7 +339,7 @@ const BookingForm: React.FC<Props> = ({ user, onSuccess, selectedPackage }) => {
                     name="status" 
                     value={formData.status || 'pending'} 
                     onChange={(e) => setFormData(prev => ({ ...prev, status: e.target.value as any }))}
-                    className="w-full border border-blue-300 rounded-md p-2 bg-white"
+                    className="w-full border border-blue-300 rounded-md p-2 bg-white focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none"
                 >
                     <option value="pending">Pending</option>
                     <option value="confirmed">Confirmed</option>
@@ -351,7 +351,7 @@ const BookingForm: React.FC<Props> = ({ user, onSuccess, selectedPackage }) => {
 
         <div>
             <label className="block text-sm font-bold text-gray-700">Sender Number (Bkash/Nagad) *</label>
-            <input required type="text" name="paymentMethodNumber" value={formData.paymentMethodNumber} onChange={handleChange} placeholder="017xxxxxxxx" className="mt-1 block w-full border-2 border-yellow-200 rounded-md p-2 focus:ring-yellow-500 focus:border-yellow-500" />
+            <input required type="text" name="paymentMethodNumber" value={formData.paymentMethodNumber} onChange={handleChange} placeholder="017xxxxxxxx" className="mt-1 block w-full border border-yellow-300 rounded-md p-2 focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none" />
         </div>
 
         <div className="border border-gray-300 rounded-md bg-gray-50 mt-6 overflow-hidden transition-all duration-300">

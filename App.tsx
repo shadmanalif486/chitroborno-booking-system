@@ -255,15 +255,15 @@ const AuthPage = ({ onAutoLogin }: { onAutoLogin: (u: User) => void }) => {
             <>
               <div>
                 <label className="block text-sm font-medium text-gray-700">Full Name</label>
-                <input required type="text" value={name} onChange={e => setName(e.target.value)} className="w-full border rounded p-2 mt-1" />
+                <input required type="text" value={name} onChange={e => setName(e.target.value)} className="w-full border border-gray-300 rounded p-2 mt-1 focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700">WhatsApp Number</label>
-                <input required type="tel" value={phone} onChange={e => setPhone(e.target.value)} className="w-full border rounded p-2 mt-1" />
+                <input required type="tel" value={phone} onChange={e => setPhone(e.target.value)} className="w-full border border-gray-300 rounded p-2 mt-1 focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700">Account Type</label>
-                <select value={role} onChange={e => setRole(e.target.value as UserRole)} className="w-full border rounded p-2 mt-1">
+                <select value={role} onChange={e => setRole(e.target.value as UserRole)} className="w-full border border-gray-300 rounded p-2 mt-1 focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none">
                   <option value={UserRole.CLIENT}>Client (Customer)</option>
                   <option value={UserRole.PHOTOGRAPHER}>Photographer</option>
                   <option value={UserRole.CINEMATOGRAPHER}>Cinematographer</option>
@@ -276,12 +276,12 @@ const AuthPage = ({ onAutoLogin }: { onAutoLogin: (u: User) => void }) => {
 
           <div>
             <label className="block text-sm font-medium text-gray-700">Email</label>
-            <input required type="text" value={email} onChange={e => setEmail(e.target.value)} className="w-full border rounded p-2 mt-1" />
+            <input required type="text" value={email} onChange={e => setEmail(e.target.value)} className="w-full border border-gray-300 rounded p-2 mt-1 focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700">Password</label>
-            <input required type="password" value={password} onChange={e => setPassword(e.target.value)} className="w-full border rounded p-2 mt-1" />
+            <input required type="password" value={password} onChange={e => setPassword(e.target.value)} className="w-full border border-gray-300 rounded p-2 mt-1 focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" />
           </div>
 
           <button disabled={loading} type="submit" className="w-full bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-2 px-4 rounded transition disabled:opacity-50">
@@ -720,7 +720,7 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
                                       type="number" 
                                       value={totalPrice} 
                                       onChange={e => setTotalPrice(Number(e.target.value))}
-                                      className="border p-1 rounded w-32 text-right font-bold"
+                                      className="border border-gray-300 p-1 rounded w-32 text-right font-bold focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none"
                                   />
                               </div>
                               <div className="flex justify-between items-center">
@@ -729,7 +729,7 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
                                       type="number" 
                                       value={advancePayment} 
                                       onChange={e => setAdvancePayment(Number(e.target.value))}
-                                      className="border p-1 rounded w-32 text-right font-bold text-green-600"
+                                      className="border border-gray-300 p-1 rounded w-32 text-right font-bold text-green-600 focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none"
                                   />
                               </div>
                               <div className="flex justify-between items-center border-t border-yellow-200 pt-2 mt-2">
@@ -741,9 +741,9 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
                           <p className="text-xs text-gray-500 mt-2">Method/Number: {booking.paymentMethodNumber}</p>
                       </div>
                       
-                      <div className="border p-4 rounded">
+                      <div className="border border-gray-200 p-4 rounded">
                           <h3 className="font-bold mb-2">Update Status & Payment</h3>
-                          <select value={status} onChange={(e) => setStatus(e.target.value)} className="w-full border p-2 rounded mb-2">
+                          <select value={status} onChange={(e) => setStatus(e.target.value)} className="w-full border border-gray-300 p-2 rounded mb-2 focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none">
                               <option value="pending">Pending</option>
                               <option value="confirmed">Confirmed</option>
                               <option value="completed">Completed</option>
@@ -758,23 +758,23 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div>
                               <label className="block text-xs font-bold mb-1">Photo Gallery Link</label>
-                              <input className="w-full border p-2 rounded" value={galleryLink} onChange={e => setGalleryLink(e.target.value)} placeholder="Google Drive Link" />
+                              <input className="w-full border border-gray-300 p-2 rounded focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" value={galleryLink} onChange={e => setGalleryLink(e.target.value)} placeholder="Google Drive Link" />
                           </div>
                           <div>
                               <label className="block text-xs font-bold mb-1">Photo Delivery Date</label>
-                              <input type="date" className="w-full border p-2 rounded" value={clientDeliveryDate} onChange={e => setClientDeliveryDate(e.target.value)} />
+                              <input type="date" className="w-full border border-gray-300 p-2 rounded focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" value={clientDeliveryDate} onChange={e => setClientDeliveryDate(e.target.value)} />
                           </div>
                            <div>
                               <label className="block text-xs font-bold mb-1">Video Gallery Link</label>
-                              <input className="w-full border p-2 rounded" value={videoGalleryLink} onChange={e => setVideoGalleryLink(e.target.value)} placeholder="Google Drive Link" />
+                              <input className="w-full border border-gray-300 p-2 rounded focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" value={videoGalleryLink} onChange={e => setVideoGalleryLink(e.target.value)} placeholder="Google Drive Link" />
                           </div>
                           <div>
                               <label className="block text-xs font-bold mb-1">Video Delivery Date</label>
-                              <input type="date" className="w-full border p-2 rounded" value={videoDeliveryDate} onChange={e => setVideoDeliveryDate(e.target.value)} />
+                              <input type="date" className="w-full border border-gray-300 p-2 rounded focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" value={videoDeliveryDate} onChange={e => setVideoDeliveryDate(e.target.value)} />
                           </div>
                           <div className="col-span-1 md:col-span-2">
                               <label className="block text-xs font-bold mb-1 text-purple-800">Event PIN (For Guest Access)</label>
-                              <input type="text" className="w-full border p-2 rounded uppercase" value={eventPin} onChange={e => setEventPin(e.target.value)} placeholder="e.g. KARIM2026" />
+                              <input type="text" className="w-full border border-gray-300 p-2 rounded uppercase focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" value={eventPin} onChange={e => setEventPin(e.target.value)} placeholder="e.g. KARIM2026" />
                               <p className="text-xs text-gray-500 mt-1">Guests can use this PIN to view photos/videos without signing up.</p>
                           </div>
                       </div>
@@ -841,7 +841,7 @@ const AssignmentDetailsModal = ({ assignment, onClose }: { assignment: WorkerAss
                     </div>
 
                     {/* Schedule */}
-                    <div className="border rounded overflow-hidden">
+                    <div className="border border-gray-200 rounded overflow-hidden">
                         <div className="bg-gray-100 p-3 font-bold text-sm text-gray-700 border-b">Event Schedule</div>
                         <div className="p-4 bg-white">
                             {assignment.eventSchedule && assignment.eventSchedule.some(s => s.date) ? (
@@ -1221,7 +1221,7 @@ const AccountsDashboard = () => {
                     <select 
                         value={selectedMonth} 
                         onChange={(e) => setSelectedMonth(e.target.value)}
-                        className="border border-gray-300 rounded-md p-2 text-sm font-bold"
+                        className="border border-gray-300 rounded-md p-2 text-sm font-bold focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none"
                     >
                         <option value="all">All Time</option>
                         {availableMonths.map(m => (
@@ -1699,7 +1699,7 @@ const ClientDashboard = ({ user, currentView, onChangeView, onUpdateUser }: any)
                                                         <input 
                                                             type="text" 
                                                             placeholder="Event PIN"
-                                                            className="flex-1 border p-2 rounded text-sm uppercase outline-none focus:ring-2 focus:ring-yellow-400"
+                                                            className="flex-1 border border-gray-300 p-2 rounded text-sm uppercase outline-none focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500"
                                                             value={eventPins[b.id] || ''}
                                                             onChange={e => setEventPins({...eventPins, [b.id]: e.target.value})}
                                                         />
@@ -1958,7 +1958,7 @@ const WorkerAssignmentsManager = ({ worker, onBack }: { worker: User; onBack: ()
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label className="block text-xs font-bold text-gray-600 mb-1">Event Title</label>
-                            <input placeholder="e.g. Wedding @ Raowa" className="w-full p-2 border rounded focus:ring-2 focus:ring-black outline-none" value={newAssign.eventTitle || ''} onChange={e => setNewAssign({...newAssign, eventTitle: e.target.value})} />
+                            <input placeholder="e.g. Wedding @ Raowa" className="w-full p-2 border border-gray-300 rounded focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" value={newAssign.eventTitle || ''} onChange={e => setNewAssign({...newAssign, eventTitle: e.target.value})} />
                         </div>
                         <div className="col-span-1 md:col-span-2 bg-gray-100 p-3 rounded">
                              <label className="block text-xs font-bold text-gray-600 mb-2">Event Schedule (Date & Subject)</label>
@@ -1967,7 +1967,7 @@ const WorkerAssignmentsManager = ({ worker, onBack }: { worker: User; onBack: ()
                                      <div key={idx} className="flex gap-2">
                                          <input 
                                              type="date" 
-                                             className="w-1/3 p-2 border rounded text-xs" 
+                                             className="w-1/3 p-2 border border-gray-300 rounded text-xs focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" 
                                              value={slot.date || ''} 
                                              onChange={e => {
                                                  const newSched = [...(newAssign.eventSchedule || [])];
@@ -1977,7 +1977,7 @@ const WorkerAssignmentsManager = ({ worker, onBack }: { worker: User; onBack: ()
                                          />
                                          <input 
                                              placeholder={`Event ${idx + 1} Subject (e.g. Holud)`} 
-                                             className="w-2/3 p-2 border rounded text-xs" 
+                                             className="w-2/3 p-2 border border-gray-300 rounded text-xs focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" 
                                              value={slot.subject || ''} 
                                              onChange={e => {
                                                  const newSched = [...(newAssign.eventSchedule || [])];
@@ -1991,41 +1991,39 @@ const WorkerAssignmentsManager = ({ worker, onBack }: { worker: User; onBack: ()
                         </div>
                         <div>
                             <label className="block text-xs font-bold text-gray-600 mb-1">Venue / Location</label>
-                            <input placeholder="Location" className="w-full p-2 border rounded focus:ring-2 focus:ring-black outline-none" value={newAssign.eventLocation || ''} onChange={e => setNewAssign({...newAssign, eventLocation: e.target.value})} />
+                            <input placeholder="Location" className="w-full p-2 border border-gray-300 rounded focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" value={newAssign.eventLocation || ''} onChange={e => setNewAssign({...newAssign, eventLocation: e.target.value})} />
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                              <div>
                                  <label className="block text-xs font-bold text-gray-600 mb-1">Bride Name</label>
-                                 <input placeholder="Bride Name" className="w-full p-2 border rounded focus:ring-2 focus:ring-black outline-none" value={newAssign.brideName || ''} onChange={e => setNewAssign({...newAssign, brideName: e.target.value})} />
+                                 <input placeholder="Bride Name" className="w-full p-2 border border-gray-300 rounded focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" value={newAssign.brideName || ''} onChange={e => setNewAssign({...newAssign, brideName: e.target.value})} />
                              </div>
                              <div>
                                  <label className="block text-xs font-bold text-gray-600 mb-1">Groom Name</label>
-                                 <input placeholder="Groom Name" className="w-full p-2 border rounded focus:ring-2 focus:ring-black outline-none" value={newAssign.groomName || ''} onChange={e => setNewAssign({...newAssign, groomName: e.target.value})} />
+                                 <input placeholder="Groom Name" className="w-full p-2 border border-gray-300 rounded focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" value={newAssign.groomName || ''} onChange={e => setNewAssign({...newAssign, groomName: e.target.value})} />
                              </div>
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                              <div>
                                  <label className="block text-xs font-bold text-gray-600 mb-1">Contract ৳</label>
-                                 <input type="number" className="w-full p-2 border rounded focus:ring-2 focus:ring-black outline-none" value={newAssign.paymentAmount || ''} onChange={e => setNewAssign({...newAssign, paymentAmount: Number(e.target.value)})} />
+                                 <input type="number" className="w-full p-2 border border-gray-300 rounded focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" value={newAssign.paymentAmount || ''} onChange={e => setNewAssign({...newAssign, paymentAmount: Number(e.target.value)})} />
                              </div>
                              <div>
                                  <label className="block text-xs font-bold text-gray-600 mb-1">Paid ৳</label>
-                                 <input type="number" className="w-full p-2 border rounded focus:ring-2 focus:ring-black outline-none" value={newAssign.paidAmount || ''} onChange={e => setNewAssign({...newAssign, paidAmount: Number(e.target.value)})} />
+                                 <input type="number" className="w-full p-2 border border-gray-300 rounded focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" value={newAssign.paidAmount || ''} onChange={e => setNewAssign({...newAssign, paidAmount: Number(e.target.value)})} />
                              </div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
                              <div>
                                  <label className="block text-xs font-bold text-red-600 mb-1">File Deadline</label>
-                                 <input type="date" className="w-full p-2 border rounded focus:ring-2 focus:ring-black outline-none border-red-200 bg-red-50" value={newAssign.fileDeliveryDate || ''} onChange={e => setNewAssign({...newAssign, fileDeliveryDate: e.target.value})} />
+                                 <input type="date" className="w-full p-2 border border-red-200 rounded focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none bg-red-50" value={newAssign.fileDeliveryDate || ''} onChange={e => setNewAssign({...newAssign, fileDeliveryDate: e.target.value})} />
                              </div>
                              <div>
                                  <label className="block text-xs font-bold text-blue-600 mb-1">Delivery Time</label>
-                                 <input type="time" className="w-full p-2 border rounded focus:ring-2 focus:ring-black outline-none border-blue-200 bg-blue-50" value={newAssign.deliveryTime || ''} onChange={e => setNewAssign({...newAssign, deliveryTime: e.target.value})} />
+                                 <input type="time" className="w-full p-2 border border-blue-200 rounded focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none bg-blue-50" value={newAssign.deliveryTime || ''} onChange={e => setNewAssign({...newAssign, deliveryTime: e.target.value})} />
                              </div>
                         </div>
                         <div>
                              <label className="block text-xs font-bold text-purple-600 mb-1">File Delivery Status</label>
-                             <select className="w-full p-2 border rounded focus:ring-2 focus:ring-black outline-none border-purple-200 bg-purple-50" value={newAssign.fileStatus || 'pending'} onChange={e => setNewAssign({...newAssign, fileStatus: e.target.value as any})}>
+                             <select className="w-full p-2 border border-purple-200 rounded focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none bg-purple-50" value={newAssign.fileStatus || 'pending'} onChange={e => setNewAssign({...newAssign, fileStatus: e.target.value as any})}>
                                  <option value="pending">Pending</option>
                                  <option value="completed">Completed</option>
                              </select>
