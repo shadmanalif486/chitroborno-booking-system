@@ -223,28 +223,23 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
       return;
     }
 
+    // Fallback for Android WebViews without custom interface
+    if (navigator.userAgent.match(/Android/i)) {
+      const iframe = document.createElement('iframe');
+      iframe.style.display = 'none';
+      iframe.src = file.webContentLink || downloadUrl;
+      document.body.appendChild(iframe);
+      setTimeout(() => {
+        if (document.body.contains(iframe)) document.body.removeChild(iframe);
+      }, 10000);
+      return;
+    }
+
     try {
       // Use API download URL directly for fetch to avoid CORS issues with webContentLink
       const response = await fetch(downloadUrl);
       if (!response.ok) throw new Error('Network response was not ok');
       const blob = await response.blob();
-
-      // Fallback for Android WebViews without custom interface (using Web Share API)
-      if (navigator.userAgent.match(/Android/i)) {
-        const fileObj = new File([blob], file.name, { type: blob.type || 'image/jpeg' });
-        if (navigator.canShare && navigator.canShare({ files: [fileObj] })) {
-          try {
-            await navigator.share({
-              files: [fileObj],
-              title: file.name
-            });
-            return;
-          } catch (e) {
-            console.log('Share cancelled or failed', e);
-          }
-        }
-      }
-
       saveAs(blob, file.name);
     } catch (fetchErr) {
       console.error('Fetch download failed, falling back to link:', fetchErr);
@@ -267,38 +262,32 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
     try {
       const filesToDownload = Array.from(selectedFiles).map(id => files.find(f => f.id === id)).filter(Boolean) as DriveFile[];
       
-      // Android WebView Workaround for multiple files (using Web Share API)
+      // Android WebView Workaround for multiple files
       if (navigator.userAgent.match(/Android/i)) {
-        try {
-          const fileObjs: File[] = [];
-          for (const f of filesToDownload) {
-            const res = await fetch(getDownloadUrl(f.id));
-            const blob = await res.blob();
-            fileObjs.push(new File([blob], f.name, { type: blob.type || 'image/jpeg' }));
+        for (let i = 0; i < filesToDownload.length; i++) {
+          await downloadFile(filesToDownload[i]);
+          
+          // Delay between downloads to prevent WebView from ignoring rapid requests
+          if (i < filesToDownload.length - 1) {
+            await new Promise(resolve => setTimeout(resolve, 1500));
           }
-
-          if (navigator.canShare && navigator.canShare({ files: fileObjs })) {
-            await navigator.share({
-              files: fileObjs,
-              title: 'Downloaded Photos'
-            });
-            setDownloading(false);
-            setSelectedFiles(new Set());
-            return;
-          }
-        } catch (e) {
-          console.log('Multi-share failed, falling back to individual', e);
         }
+        setDownloading(false);
+        setSelectedFiles(new Set());
+        return;
       }
 
+      // For Web Browsers (Desktop/iOS): 
+      // Download each file individually instead of zipping
       for (let i = 0; i < filesToDownload.length; i++) {
         await downloadFile(filesToDownload[i]);
         
-        // Small delay to prevent browser from blocking multiple downloads
+        // Small delay to prevent browser from blocking multiple rapid downloads
         if (i < filesToDownload.length - 1) {
-          await new Promise(resolve => setTimeout(resolve, 500));
+          await new Promise(resolve => setTimeout(resolve, 800));
         }
       }
+      
     } catch (err) {
       console.error('Download failed:', err);
       alert('Failed to download some files. They might be too large or restricted.');
