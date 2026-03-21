@@ -223,23 +223,29 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
       return;
     }
 
-    // Fallback for Android WebViews without custom interface
-    if (navigator.userAgent.match(/Android/i)) {
-      const iframe = document.createElement('iframe');
-      iframe.style.display = 'none';
-      iframe.src = file.webContentLink || downloadUrl;
-      document.body.appendChild(iframe);
-      setTimeout(() => {
-        if (document.body.contains(iframe)) document.body.removeChild(iframe);
-      }, 10000);
-      return;
-    }
-
     try {
       // Use API download URL directly for fetch to avoid CORS issues with webContentLink
       const response = await fetch(downloadUrl);
       if (!response.ok) throw new Error('Network response was not ok');
       const blob = await response.blob();
+
+      // Fallback for Android WebViews without custom interface
+      // Convert Blob to Base64 Data URI to force download in bare WebViews
+      if (navigator.userAgent.match(/Android/i)) {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const a = document.createElement('a');
+          a.style.display = 'none';
+          a.href = reader.result as string;
+          a.download = file.name;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        };
+        reader.readAsDataURL(blob);
+        return;
+      }
+
       saveAs(blob, file.name);
     } catch (fetchErr) {
       console.error('Fetch download failed, falling back to link:', fetchErr);
@@ -278,13 +284,24 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
       }
 
       // For Web Browsers (Desktop/iOS): 
-      // Download each file individually instead of zipping
+      // Download each file individually using hidden iframes to bypass browser popup blockers
       for (let i = 0; i < filesToDownload.length; i++) {
-        await downloadFile(filesToDownload[i]);
+        const file = filesToDownload[i];
         
-        // Small delay to prevent browser from blocking multiple rapid downloads
+        // Create an invisible iframe to trigger the download without opening a new tab
+        const iframe = document.createElement('iframe');
+        iframe.style.display = 'none';
+        iframe.src = getDownloadUrl(file.id);
+        document.body.appendChild(iframe);
+        
+        // Clean up the iframe after a delay
+        setTimeout(() => {
+          if (document.body.contains(iframe)) document.body.removeChild(iframe);
+        }, 15000);
+        
+        // Delay to prevent browser from blocking multiple rapid downloads
         if (i < filesToDownload.length - 1) {
-          await new Promise(resolve => setTimeout(resolve, 800));
+          await new Promise(resolve => setTimeout(resolve, 1500));
         }
       }
       
