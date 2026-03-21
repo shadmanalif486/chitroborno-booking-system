@@ -15,18 +15,7 @@ export default defineConfig(({ mode }) => {
         tailwindcss(),
       ],
       build: {
-        chunkSizeWarningLimit: 1600,
-        rollupOptions: {
-          output: {
-            manualChunks(id) {
-              if (id.includes('node_modules')) {
-                if (id.includes('lucide-react')) return 'icons';
-                if (id.includes('@supabase')) return 'supabase';
-                return 'vendor';
-              }
-            }
-          }
-        }
+        chunkSizeWarningLimit: 2000
       },
       define: {
         'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY),

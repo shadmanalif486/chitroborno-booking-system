@@ -2715,6 +2715,11 @@ const App = () => {
   useEffect(() => {
     // Check local storage or supabase session on mount
     const checkSession = async () => {
+        // Safety timeout to prevent infinite loading if Supabase hangs
+        const timeout = setTimeout(() => {
+            setLoading(false);
+        }, 5000);
+
         try {
             const { data: { session } } = await supabase.auth.getSession();
             if (session?.user) {
@@ -2730,6 +2735,7 @@ const App = () => {
         } catch (e) {
             console.error("Session check failed", e);
         } finally {
+            clearTimeout(timeout);
             setLoading(false);
         }
     };
