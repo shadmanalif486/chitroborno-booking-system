@@ -2667,29 +2667,36 @@ const App = () => {
   // PWA Install Prompt Logic
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [showInstallPopup, setShowInstallPopup] = useState(false);
+  const [isIOS, setIsIOS] = useState(false);
 
   useEffect(() => {
+    // Detect iOS
+    const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
+    setIsIOS(isIOSDevice);
+
     const handleBeforeInstallPrompt = (e: any) => {
       e.preventDefault();
       setDeferredPrompt(e);
+      // Show popup when the event fires
+      setShowInstallPopup(true);
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
 
-    // Show popup logic - independent of the event to ensure it shows on all mobile browsers
-    const storedCount = parseInt(localStorage.getItem('pwa_prompt_count') || '0');
-    const lastPromptTime = parseInt(localStorage.getItem('pwa_last_prompt_time') || '0');
-    const now = Date.now();
-    
-    // Show if count < 3 and at least 1 minute has passed since last prompt
-    if (storedCount < 3 && (now - lastPromptTime > 60000)) {
-      const timer = setTimeout(() => {
-        setShowInstallPopup(true);
-        const newCount = storedCount + 1;
-        localStorage.setItem('pwa_prompt_count', newCount.toString());
-        localStorage.setItem('pwa_last_prompt_time', now.toString());
-      }, 5000); // Show after 5 seconds
-      return () => clearTimeout(timer);
+    // For iOS, show the popup after a delay since there's no event
+    if (isIOSDevice) {
+      const storedCount = parseInt(localStorage.getItem('pwa_prompt_count') || '0');
+      const lastPromptTime = parseInt(localStorage.getItem('pwa_last_prompt_time') || '0');
+      const now = Date.now();
+      
+      if (storedCount < 3 && (now - lastPromptTime > 60000)) {
+        const timer = setTimeout(() => {
+          setShowInstallPopup(true);
+          localStorage.setItem('pwa_prompt_count', (storedCount + 1).toString());
+          localStorage.setItem('pwa_last_prompt_time', now.toString());
+        }, 8000); // Show after 8 seconds for iOS
+        return () => clearTimeout(timer);
+      }
     }
 
     return () => {
@@ -2703,11 +2710,15 @@ const App = () => {
       const { outcome } = await deferredPrompt.userChoice;
       console.log(`User response to the install prompt: ${outcome}`);
       setDeferredPrompt(null);
+      setShowInstallPopup(false);
+    } else if (isIOS) {
+      // For iOS, we just show the instructions in the UI instead of an alert
+      // The popup itself will contain the instructions
     } else {
-      // Fallback for iOS or browsers that don't support beforeinstallprompt
+      // Fallback for others
       alert("To add to Home Screen:\n1. Open Browser Menu (3 dots or Share)\n2. Select 'Add to Home Screen' / 'Install App'");
+      setShowInstallPopup(false);
     }
-    setShowInstallPopup(false);
   };
 
   useEffect(() => {
@@ -2766,19 +2777,40 @@ const App = () => {
             <X size={20} />
           </button>
         </div>
-        <h3 className="font-bold text-gray-900 text-lg mb-4">Install App</h3>
+        <h3 className="font-bold text-gray-900 text-lg mb-2">Install App</h3>
+        
+        {isIOS ? (
+          <div className="space-y-3 mb-4">
+            <p className="text-sm text-gray-600 font-['Hind_Siliguri']">আইফোনে হোম স্ক্রিনে অ্যাড করতে:</p>
+            <div className="bg-gray-50 p-3 rounded-lg text-xs space-y-2 text-gray-700">
+              <div className="flex items-center gap-2">
+                <span className="bg-yellow-500 text-white w-5 h-5 rounded-full flex items-center justify-center font-bold">১</span>
+                <span>নিচের <span className="font-bold">Share</span> বাটনে ক্লিক করুন</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="bg-yellow-500 text-white w-5 h-5 rounded-full flex items-center justify-center font-bold">২</span>
+                <span>নিচে স্ক্রল করে <span className="font-bold">'Add to Home Screen'</span> সিলেক্ট করুন</span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <p className="text-sm text-gray-600 mb-4 font-['Hind_Siliguri']">সহজেই অ্যাপটি ব্যবহার করতে আপনার হোম স্ক্রিনে অ্যাড করে নিন।</p>
+        )}
+
         <div className="flex gap-2">
-          <button 
-            onClick={handleInstallClick}
-            className="flex-1 bg-black text-white py-2 rounded-lg font-bold text-sm hover:bg-gray-800 transition flex items-center justify-center gap-2"
-          >
-            <DownloadCloud size={16} /> Install App
-          </button>
+          {!isIOS && (
+            <button 
+              onClick={handleInstallClick}
+              className="flex-1 bg-black text-white py-2 rounded-lg font-bold text-sm hover:bg-gray-800 transition flex items-center justify-center gap-2"
+            >
+              <DownloadCloud size={16} /> Install App
+            </button>
+          )}
           <button 
             onClick={() => setShowInstallPopup(false)}
-            className="px-4 py-2 text-gray-500 font-bold text-sm hover:bg-gray-100 rounded-lg transition"
+            className={`flex-1 py-2 font-bold text-sm rounded-lg transition ${isIOS ? 'bg-black text-white hover:bg-gray-800' : 'text-gray-500 hover:bg-gray-100'}`}
           >
-            Later
+            {isIOS ? 'Got it' : 'Later'}
           </button>
         </div>
       </div>
