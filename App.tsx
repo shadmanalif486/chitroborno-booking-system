@@ -2650,9 +2650,28 @@ const AdminDashboard = ({ view, user, onUpdateUser }: { view: string, user: User
           )}
           
           {view === 'clients' && (
-               <div className="bg-white rounded shadow p-4">
-                   {clients.map(c => <div key={c.id} className="border-b py-2">{c.name} (WhatsApp: {c.phone})</div>)}
-               </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {clients.map(c => (
+                      <div key={c.id} className="bg-white p-5 rounded shadow flex justify-between items-center border-l-4 border-blue-500">
+                          <div className="flex items-center gap-4">
+                              <div className="w-12 h-12 rounded-full bg-gray-200 overflow-hidden flex-shrink-0 border border-gray-300">
+                                  {c.photoUrl ? (
+                                      <img src={c.photoUrl} alt={c.name} className="w-full h-full object-cover" />
+                                  ) : (
+                                      <div className="w-full h-full flex items-center justify-center text-gray-400"><UserIcon size={24}/></div>
+                                  )}
+                              </div>
+                              <div>
+                                  <p className="font-bold text-lg">{c.name}</p>
+                                  <div className="text-sm text-gray-500 space-y-1">
+                                      <p className="uppercase text-xs font-bold tracking-wide">{c.role}</p>
+                                      <p className="flex items-center gap-1"><Phone size={12}/> {c.phone || 'No WhatsApp'}</p>
+                                  </div>
+                              </div>
+                          </div>
+                      </div>
+                  ))}
+              </div>
           )}
       </div>
   )
