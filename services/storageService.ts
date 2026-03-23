@@ -236,7 +236,9 @@ export const StorageService = {
       payment_method_number: booking.paymentMethodNumber,
       instant_photo_delivery: booking.instantPhotoDelivery || false,
       event_pin: toNullable(booking.eventPin),
-      package_name: toNullable(booking.packageName)
+      package_name: toNullable(booking.packageName),
+      bride_name: toNullable(booking.brideName),
+      groom_name: toNullable(booking.groomName)
     };
 
     if (booking.status === 'completed') {

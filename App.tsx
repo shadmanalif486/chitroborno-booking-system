@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, ErrorInfo, ReactNode, useMemo } from 'react';
+import React, { useState, useEffect, useRef, ErrorInfo, ReactNode, useMemo, useCallback } from 'react';
 import { User, UserRole, BookingData, WorkerAssignment, isWorker } from './types';
 import { StorageService } from './services/storageService';
 import { supabase } from './lib/supabase';
@@ -551,12 +551,15 @@ const NavItem = ({ icon, label, open, active }: any) => (
 );
 
 const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery, onDelete }: any) => {
+  console.log("BookingDetailsModal mounted with booking:", booking);
   const [status, setStatus] = useState(booking.status);
   const [galleryLink, setGalleryLink] = useState(booking.galleryLink || '');
   const [videoGalleryLink, setVideoGalleryLink] = useState(booking.videoGalleryLink || '');
   const [clientDeliveryDate, setClientDeliveryDate] = useState(booking.clientDeliveryDate || '');
   const [videoDeliveryDate, setVideoDeliveryDate] = useState(booking.videoDeliveryDate || '');
   const [eventPin, setEventPin] = useState(booking.eventPin || '');
+  const [brideName, setBrideName] = useState(booking.brideName || '');
+  const [groomName, setGroomName] = useState(booking.groomName || '');
   
   // Payment State
   const [totalPrice, setTotalPrice] = useState(booking.totalPrice);
@@ -566,32 +569,41 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
   const [loading, setLoading] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
+  const modalId = React.useMemo(() => Math.random().toString(36).substr(2, 9), []);
   const stateRef = React.useRef({ showDeleteConfirm, onClose });
   useEffect(() => {
     stateRef.current = { showDeleteConfirm, onClose };
   }, [showDeleteConfirm, onClose]);
 
   useEffect(() => {
-    const onPopState = () => {
+    console.log("BookingDetailsModal: useEffect running for modalId:", modalId);
+    const onPopState = (e: PopStateEvent) => {
       const { showDeleteConfirm, onClose } = stateRef.current;
+      console.log("BookingDetailsModal: popstate event fired:", e.state);
+      if (e.state && e.state.id === modalId) return; // Ignore our own push
+      
       if (showDeleteConfirm) {
+        console.log("BookingDetailsModal: Closing delete confirm via popstate");
         setShowDeleteConfirm(false);
-        window.history.pushState({ modal: 'bookingDetails' }, '');
+        window.history.pushState({ modal: 'bookingDetails', id: modalId }, '');
       } else {
+        console.log("BookingDetailsModal: Closing modal via popstate");
         onClose();
       }
     };
     
-    window.history.pushState({ modal: 'bookingDetails' }, '');
+    window.history.pushState({ modal: 'bookingDetails', id: modalId }, '');
     window.addEventListener('popstate', onPopState);
     
     return () => {
+      console.log("BookingDetailsModal: useEffect cleanup for modalId:", modalId);
       window.removeEventListener('popstate', onPopState);
-      if (window.history.state && window.history.state.modal === 'bookingDetails') {
+      if (window.history.state && window.history.state.id === modalId) {
+        console.log("BookingDetailsModal: Going back in history on unmount");
         window.history.back();
       }
     };
-  }, []);
+  }, [modalId]);
 
   const handleStatusUpdate = async () => {
       setLoading(true);
@@ -603,10 +615,12 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
               totalPrice, 
               advancePayment, 
               dueAmount,
-              eventPin
+              eventPin,
+              brideName,
+              groomName
           });
-          alert("Status & Payment Updated");
-      } catch (e) { alert("Error updating status"); }
+          alert("Details & Payment Updated");
+      } catch (e) { alert("Error updating details"); }
       setLoading(false);
   };
 
@@ -642,7 +656,7 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
   };
 
   return (
-      <div className="fixed inset-0 bg-black bg-opacity-75 z-50 flex items-center justify-center p-4 animate-[fadeIn_0.2s]">
+      <div className="fixed inset-0 bg-black bg-opacity-75 z-[9999] flex items-center justify-center p-4 animate-[fadeIn_0.2s] border-4 border-red-500">
           <div className="bg-white rounded-lg shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
               <div className="p-6 border-b flex justify-between items-center sticky top-0 bg-white z-10">
                   <div className="flex items-center gap-4">
@@ -683,6 +697,29 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
                           <p><strong>Name:</strong> {booking.clientName}</p>
                           <p><strong>WhatsApp:</strong> {booking.clientPhone}</p>
                           <p><strong>Address:</strong> {booking.address}</p>
+
+                          <div className="mt-4 pt-2 border-t border-gray-200 space-y-2">
+                              <div className="flex items-center gap-2">
+                                  <strong className="w-16 text-sm">Groom:</strong>
+                                  <input 
+                                      type="text" 
+                                      value={groomName} 
+                                      onChange={e => setGroomName(e.target.value)}
+                                      className="border border-gray-300 p-1 rounded w-full text-sm focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none"
+                                      placeholder="Groom Name"
+                                  />
+                              </div>
+                              <div className="flex items-center gap-2">
+                                  <strong className="w-16 text-sm">Bride:</strong>
+                                  <input 
+                                      type="text" 
+                                      value={brideName} 
+                                      onChange={e => setBrideName(e.target.value)}
+                                      className="border border-gray-300 p-1 rounded w-full text-sm focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none"
+                                      placeholder="Bride Name"
+                                  />
+                              </div>
+                          </div>
                       </div>
                        <div className="bg-gray-50 p-4 rounded">
                           <h3 className="font-bold text-gray-700 border-b pb-2 mb-2">Event Info</h3>
@@ -691,11 +728,6 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
                           {booking.weddingDate && <p><strong>Wedding:</strong> {booking.weddingDate}</p>}
                           {booking.receptionDate && <p><strong>Reception:</strong> {booking.receptionDate}</p>}
                           {booking.otherEventDate && <p><strong>Other:</strong> {booking.otherEventDate}</p>}
-                          
-                          <div className="mt-2 pt-2 border-t border-gray-200">
-                              {booking.groomName && <p><strong>Groom:</strong> {booking.groomName}</p>}
-                              {booking.brideName && <p><strong>Bride:</strong> {booking.brideName}</p>}
-                          </div>
 
                           <p className="mt-2"><strong>Location:</strong> {booking.eventLocation}</p>
                           {booking.packageName && <p className="mt-1 text-blue-700 font-semibold"><strong>Package:</strong> {booking.packageName}</p>}
@@ -742,14 +774,14 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
                       </div>
                       
                       <div className="border border-gray-200 p-4 rounded">
-                          <h3 className="font-bold mb-2">Update Status & Payment</h3>
+                          <h3 className="font-bold mb-2">Update Details & Payment</h3>
                           <select value={status} onChange={(e) => setStatus(e.target.value)} className="w-full border border-gray-300 p-2 rounded mb-2 focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none">
                               <option value="pending">Pending</option>
                               <option value="confirmed">Confirmed</option>
                               <option value="completed">Completed</option>
                               <option value="cancelled">Cancelled</option>
                           </select>
-                          <button onClick={handleStatusUpdate} disabled={loading} className="w-full bg-black text-white py-2 rounded font-bold">Update Status & Payment</button>
+                          <button onClick={handleStatusUpdate} disabled={loading} className="w-full bg-black text-white py-2 rounded font-bold">Update Details & Payment</button>
                       </div>
                   </div>
                   
@@ -787,26 +819,28 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
 };
 
 const AssignmentDetailsModal = ({ assignment, onClose }: { assignment: WorkerAssignment, onClose: () => void }) => {
+    const modalId = React.useMemo(() => Math.random().toString(36).substr(2, 9), []);
     const stateRef = React.useRef({ onClose });
     useEffect(() => {
         stateRef.current = { onClose };
     }, [onClose]);
 
     useEffect(() => {
-        const onPopState = () => {
+        const onPopState = (e: PopStateEvent) => {
+            if (e.state && e.state.id === modalId) return;
             stateRef.current.onClose();
         };
         
-        window.history.pushState({ modal: 'assignmentDetails' }, '');
+        window.history.pushState({ modal: 'assignmentDetails', id: modalId }, '');
         window.addEventListener('popstate', onPopState);
         
         return () => {
             window.removeEventListener('popstate', onPopState);
-            if (window.history.state && window.history.state.modal === 'assignmentDetails') {
+            if (window.history.state && window.history.state.id === modalId) {
                 window.history.back();
             }
         };
-    }, []);
+    }, [modalId]);
 
     return (
         <div className="fixed inset-0 bg-black bg-opacity-75 z-50 flex items-center justify-center p-4 animate-[fadeIn_0.2s]">
@@ -1089,6 +1123,7 @@ const AccountsDashboard = () => {
                             <tr>
                                 <th className="p-4">Date</th>
                                 <th className="p-4">Event</th>
+                                <th className="p-4">Couple</th>
                                 <th className="p-4 text-right">Total</th>
                                 <th className="p-4 text-right">Paid</th>
                                 <th className="p-4 text-right">Due</th>
@@ -1100,6 +1135,14 @@ const AccountsDashboard = () => {
                                 <tr key={b.id} className="hover:bg-gray-50">
                                     <td className="p-4 text-sm">{b.bookingDate}</td>
                                     <td className="p-4 font-medium">{b.eventLocation}</td>
+                                    <td className="p-4 text-sm text-gray-600">
+                                        {(b.brideName || b.groomName) ? (
+                                            <div className="flex items-center gap-1">
+                                                <Heart size={12} className="text-pink-500"/>
+                                                <span>{b.brideName} & {b.groomName}</span>
+                                            </div>
+                                        ) : <span className="text-gray-400">-</span>}
+                                    </td>
                                     <td className="p-4 text-right font-bold">৳{b.totalPrice.toLocaleString()}</td>
                                     <td className="p-4 text-right text-green-600">৳{(b.totalPrice - b.dueAmount).toLocaleString()}</td>
                                     <td className="p-4 text-right text-red-600 font-bold">৳{b.dueAmount.toLocaleString()}</td>
@@ -2441,22 +2484,36 @@ const AdminDashboard = ({ view, user, onUpdateUser }: { view: string, user: User
   const [selectedBooking, setSelectedBooking] = useState<BookingData|null>(null);
   const [selectedWorker, setSelectedWorker] = useState<User|null>(null);
   const [showBookingForm, setShowBookingForm] = useState(false);
-  const [showDbFix, setShowDbFix] = useState(false);
 
+  const bookingFormModalId = useMemo(() => Math.random().toString(36).substr(2, 9), []);
   useEffect(() => {
     if (!showBookingForm) return;
-    const onPopState = () => {
+    const onPopState = (e: PopStateEvent) => {
+      if (e.state && e.state.id === bookingFormModalId) return;
       setShowBookingForm(false);
     };
-    window.history.pushState({ modal: 'adminBookingForm' }, '');
+    window.history.pushState({ modal: 'adminBookingForm', id: bookingFormModalId }, '');
     window.addEventListener('popstate', onPopState);
     return () => {
       window.removeEventListener('popstate', onPopState);
-      if (window.history.state && window.history.state.modal === 'adminBookingForm') {
+      if (window.history.state && window.history.state.id === bookingFormModalId) {
         window.history.back();
       }
     };
-  }, [showBookingForm]);
+  }, [showBookingForm, bookingFormModalId]);
+
+  useEffect(() => {
+    console.log("AdminDashboard: selectedBooking changed to:", selectedBooking);
+  }, [selectedBooking]);
+
+  const handleCloseBookingDetails = useCallback(() => {
+    console.log("AdminDashboard: Closing booking details");
+    setSelectedBooking(null);
+  }, []);
+
+  const handleCloseWorkerDetails = useCallback(() => {
+    setSelectedWorker(null);
+  }, []);
 
   const refresh = async () => {
      try {
@@ -2471,48 +2528,54 @@ const AdminDashboard = ({ view, user, onUpdateUser }: { view: string, user: User
 
   if (view === 'accounts') return <AccountsDashboard />;
   if (view === 'packages') return <PackagesManager />;
-  if (view === 'workers' && selectedWorker) return <WorkerAssignmentsManager worker={selectedWorker} onBack={() => setSelectedWorker(null)} />;
+  if (view === 'workers' && selectedWorker) return <WorkerAssignmentsManager worker={selectedWorker} onBack={handleCloseWorkerDetails} />;
   if (view === 'settings') return <ProfileSettings user={user} onUpdateUser={onUpdateUser} />;
-  if (view === 'calendar') return (
-      <div className="space-y-4">
-          <CalendarView bookings={bookings} onSelectBooking={setSelectedBooking} />
-          {selectedBooking && <BookingDetailsModal 
-                booking={selectedBooking} 
-                onClose={() => setSelectedBooking(null)} 
-                onUpdateStatus={async (updatedBooking: any) => { 
-                    try {
-                        await StorageService.updateBooking(updatedBooking); 
-                        await refresh(); 
-                        setSelectedBooking(null); 
-                    } catch (error: any) {
-                        console.error(error);
-                        throw error;
-                    }
-                }} 
-                onUpdateGallery={async (updatedBooking: BookingData) => { 
-                    try {
-                        await StorageService.updateBooking(updatedBooking); 
-                        await refresh();
-                        setSelectedBooking(updatedBooking);
-                    } catch (error: any) {
-                        console.error(error);
-                        throw error;
-                    }
-                }}
-                onDelete={async (id: string) => {
-                    try {
-                        await StorageService.deleteBooking(id);
-                        await refresh();
-                        alert("Booking deleted successfully");
-                    } catch (error: any) {
-                        console.error("Delete failed:", error);
-                        alert("Failed to delete booking: " + (error.message || "Unknown error"));
-                        throw error;
-                    }
-                }}
-          />}
-      </div>
-  );
+
+  const renderBookingDetailsModal = () => {
+    if (!selectedBooking) return null;
+    console.log("AdminDashboard: Rendering BookingDetailsModal for:", selectedBooking.id);
+    return (
+      <BookingDetailsModal 
+        booking={selectedBooking} 
+        onClose={handleCloseBookingDetails} 
+        onUpdateStatus={async (updatedBooking: any) => { 
+            try {
+                console.log("AdminDashboard: Updating booking status:", updatedBooking);
+                await StorageService.updateBooking(updatedBooking); 
+                await refresh(); 
+                setSelectedBooking(null); 
+            } catch (error: any) {
+                console.error("AdminDashboard: Update status failed:", error);
+                throw error;
+            }
+        }} 
+        onUpdateGallery={async (updatedBooking: BookingData) => { 
+            try {
+                console.log("AdminDashboard: Updating booking gallery:", updatedBooking);
+                await StorageService.updateBooking(updatedBooking); 
+                await refresh();
+                setSelectedBooking(updatedBooking);
+            } catch (error: any) {
+                console.error("AdminDashboard: Update gallery failed:", error);
+                throw error;
+            }
+        }}
+        onDelete={async (id: string) => {
+            try {
+                console.log("AdminDashboard: Deleting booking:", id);
+                await StorageService.deleteBooking(id);
+                await refresh();
+                setSelectedBooking(null);
+                alert("Booking deleted successfully");
+            } catch (error: any) {
+                console.error("AdminDashboard: Delete failed:", error);
+                alert("Failed to delete booking: " + (error.message || "Unknown error"));
+                throw error;
+            }
+        }}
+      />
+    );
+  };
 
   return (
       <div className="space-y-4">
@@ -2571,55 +2634,36 @@ const AdminDashboard = ({ view, user, onUpdateUser }: { view: string, user: User
                   </div>
               </div>
           )}
+
+          {view === 'calendar' && (
+              <CalendarView bookings={bookings} onSelectBooking={(b) => {
+                  console.log("AdminDashboard: Calendar booking selected:", b);
+                  setSelectedBooking(b);
+              }} />
+          )}
           
           {view === 'bookings' && (
               <div className="grid gap-3">
                   {bookings.map(b => (
-                      <div key={b.id} onClick={() => setSelectedBooking(b)} className="bg-white p-4 rounded shadow cursor-pointer hover:bg-gray-50 transition border-l-4 border-transparent hover:border-yellow-400">
+                      <div key={b.id} onClick={() => {
+                          console.log("AdminDashboard: Booking list item clicked:", b);
+                          setSelectedBooking(b);
+                      }} className="bg-white p-4 rounded shadow cursor-pointer hover:bg-gray-50 transition border-l-4 border-transparent hover:border-yellow-400">
                           <div className="flex justify-between">
-                              <span className="font-bold">{b.clientName}</span>
-                              <span className={`text-xs px-2 py-1 rounded font-bold uppercase ${b.status === 'confirmed' ? 'bg-green-100 text-green-700' : b.status === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>{b.status}</span>
+                              <div className="flex flex-col">
+                                  <span className="font-bold text-lg">{b.clientName}</span>
+                                  {(b.brideName || b.groomName) && (
+                                      <span className="text-sm text-pink-600 font-semibold flex items-center gap-1 mt-1">
+                                          <Heart size={12} /> {b.brideName} & {b.groomName}
+                                      </span>
+                                  )}
+                              </div>
+                              <span className={`text-xs px-2 py-1 rounded font-bold uppercase h-fit ${b.status === 'confirmed' ? 'bg-green-100 text-green-700' : b.status === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>{b.status}</span>
                           </div>
-                          <p className="text-sm text-gray-500">{b.bookingDate} • {b.eventLocation}</p>
+                          <p className="text-sm text-gray-500 mt-2">{b.bookingDate} • {b.eventLocation}</p>
                           {b.packageName && <p className="text-xs text-blue-600 font-semibold mt-1">{b.packageName}</p>}
                       </div>
                   ))}
-                  {selectedBooking && <BookingDetailsModal 
-                        booking={selectedBooking} 
-                        onClose={() => setSelectedBooking(null)} 
-                        onUpdateStatus={async (updatedBooking: any) => { 
-                            try {
-                                console.log("Updating booking:", updatedBooking);
-                                await StorageService.updateBooking(updatedBooking); // Use full update
-                                await refresh(); 
-                                setSelectedBooking(null); 
-                            } catch (error: any) {
-                                console.error(error);
-                                throw error; // Re-throw to be caught by Modal
-                            }
-                        }} 
-                        onUpdateGallery={async (updatedBooking: BookingData) => { 
-                            try {
-                                await StorageService.updateBooking(updatedBooking); 
-                                await refresh();
-                                setSelectedBooking(updatedBooking);
-                            } catch (error: any) {
-                                console.error(error);
-                                throw error; // Re-throw to be caught by Modal
-                            }
-                        }}
-                        onDelete={async (id: string) => {
-                            try {
-                                await StorageService.deleteBooking(id);
-                                await refresh();
-                                alert("Booking deleted successfully");
-                            } catch (error: any) {
-                                console.error("Delete failed:", error);
-                                alert("Failed to delete booking: " + (error.message || "Unknown error"));
-                                throw error; // Re-throw so the modal knows it failed
-                            }
-                        }}
-                  />}
               </div>
           )}
 
@@ -2673,8 +2717,10 @@ const AdminDashboard = ({ view, user, onUpdateUser }: { view: string, user: User
                   ))}
               </div>
           )}
+
+          {renderBookingDetailsModal()}
       </div>
-  )
+  );
 };
 
 const App = () => {
