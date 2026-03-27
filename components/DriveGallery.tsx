@@ -357,9 +357,23 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
               directory: Directory.Cache 
             });
 
+            console.log("File saved to cache:", savedFile.uri);
+
             // If it's an image, save to Gallery
             if (file.mimeType.includes('image')) {
-              await Media.savePhoto({ path: savedFile.uri });
+              try {
+                // @ts-ignore - album is supported in newer versions of the plugin
+                await Media.savePhoto({ path: savedFile.uri, album: 'Chitroborno' });
+                console.log("Image saved to gallery");
+              } catch (mediaErr) {
+                console.error("Media.savePhoto failed, falling back to Documents:", mediaErr);
+                await Filesystem.copy({
+                  from: fileName,
+                  to: `Chitroborno/${fileName}`,
+                  directory: Directory.Cache,
+                  toDirectory: Directory.Documents
+                });
+              }
             } else {
               // For other files, move to Documents
               await Filesystem.copy({
@@ -428,9 +442,22 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
               directory: Directory.Cache 
             });
 
+            console.log("File saved to cache:", savedFile.uri);
+
             // If it's an image, save to Gallery
             if (file.mimeType.includes('image')) {
-              await Media.savePhoto({ path: savedFile.uri });
+              try {
+                // @ts-ignore - album is supported in newer versions of the plugin
+                await Media.savePhoto({ path: savedFile.uri, album: 'Chitroborno' });
+              } catch (mediaErr) {
+                console.error("Media.savePhoto failed for", file.name, mediaErr);
+                await Filesystem.copy({
+                  from: fileName,
+                  to: `Chitroborno/${fileName}`,
+                  directory: Directory.Cache,
+                  toDirectory: Directory.Documents
+                });
+              }
             } else {
               // For other files, move to Documents
               await Filesystem.copy({
