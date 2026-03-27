@@ -24,21 +24,37 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
   const [downloading, setDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState<string | null>(null);
   const [previewFile, setPreviewFile] = useState<DriveFile | null>(null);
+  const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
+  const [folderHistory, setFolderHistory] = useState<string[]>([]);
+  const [folderNames, setFolderNames] = useState<Record<string, string>>({});
   
   // Face Recognition States
   const [modelsLoaded, setModelsLoaded] = useState(false);
   const [isFilterActive, setIsFilterActive] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(50);
   const [matchedFiles, setMatchedFiles] = useState<Set<string>>(new Set());
   const [scanningProgress, setScanningProgress] = useState<string | null>(null);
   const [showSelfieOptions, setShowSelfieOptions] = useState(false);
+  
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
-
   const touchStartRef = useRef<number | null>(null);
   const touchEndRef = useRef<number | null>(null);
-  const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
-  const [folderHistory, setFolderHistory] = useState<string[]>([]);
-  const [folderNames, setFolderNames] = useState<Record<string, string>>({});
+
+  // Progressive rendering to prevent UI freeze
+  useEffect(() => {
+    if (!loading && files.length > visibleCount) {
+      const timer = setTimeout(() => {
+        setVisibleCount(prev => prev + 100);
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, [loading, files.length, visibleCount]);
+
+  // Reset visible count when folder changes
+  useEffect(() => {
+    setVisibleCount(50);
+  }, [currentFolderId]);
 
   const stateRef = useRef({ previewFile, folderHistory, onClose });
   useEffect(() => { stateRef.current = { previewFile, folderHistory, onClose }; }, [previewFile, folderHistory, onClose]);
@@ -95,6 +111,7 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
         dummyCanvas.width = 1;
         dummyCanvas.height = 1;
         await faceapi.detectSingleFace(dummyCanvas, new faceapi.TinyFaceDetectorOptions());
+        await faceapi.detectSingleFace(dummyCanvas, new faceapi.SsdMobilenetv1Options());
       } catch (e) {
         console.error("Failed to load face-api models", e);
       }
@@ -201,7 +218,7 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
 
     setScanningProgress("Analyzing Selfie...");
     // Small delay to allow UI to update before heavy computation
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await new Promise(resolve => setTimeout(resolve, 150));
 
     try {
       // 1. Process Selfie
@@ -232,9 +249,9 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
 
       // 2. Prepare gallery images
       const imageFiles = files.filter(f => f.mimeType.includes('image')).map(f => {
-        // Use a smaller thumbnail (s400) for much faster loading and processing
+        // Use an even smaller thumbnail (s320) for much faster network loading and AI processing
         // Fallback to getDownloadUrl if thumbnailLink is missing
-        const url = f.thumbnailLink ? f.thumbnailLink.replace(/=s\d+/, '=s400') : getDownloadUrl(f.id);
+        const url = f.thumbnailLink ? f.thumbnailLink.replace(/=s\d+/, '=s320') : getDownloadUrl(f.id);
         return { id: f.id, url };
       }).filter(f => f.url);
 
@@ -249,24 +266,43 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
       let totalErrors = 0;
 
       // 3. Scan gallery images in small batches for speed without freezing UI
-      const batchSize = 4;
+      const batchSize = 3;
       for (let i = 0; i < total; i += batchSize) {
         const batch = imageFiles.slice(i, i + batchSize);
         
         await Promise.all(batch.map(async (galleryFile) => {
           try {
+            let response;
+            try {
+              // Try direct fetch first
+              response = await fetch(galleryFile.url);
+              if (!response.ok) throw new Error(`Direct fetch failed: ${response.status}`);
+            } catch (fetchErr) {
+              console.warn(`Direct fetch failed for ${galleryFile.id}, trying proxy...`);
+              // Fallback to a CORS proxy if direct fetch fails due to CORS
+              const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(galleryFile.url)}`;
+              response = await fetch(proxyUrl);
+              if (!response.ok) throw new Error(`Proxy fetch failed: ${response.status}`);
+            }
+            
+            const blob = await response.blob();
+            const objectUrl = URL.createObjectURL(blob);
+
             const galleryImg = new Image();
-            galleryImg.crossOrigin = 'anonymous';
-            galleryImg.src = galleryFile.url;
+            galleryImg.src = objectUrl;
+            
             await new Promise((resolve, reject) => {
               galleryImg.onload = resolve;
               galleryImg.onerror = reject;
             });
 
             // Use TinyFaceDetector for gallery images - it's significantly faster
-            const detections = await faceapi.detectAllFaces(galleryImg, new faceapi.TinyFaceDetectorOptions({ scoreThreshold: 0.3 }))
+            const detections = await faceapi.detectAllFaces(galleryImg, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.4 }))
               .withFaceLandmarks()
               .withFaceDescriptors();
+              
+            // Clean up the object URL to prevent memory leaks
+            URL.revokeObjectURL(objectUrl);
 
             for (const d of detections) {
               const bestMatch = faceMatcher.findBestMatch(d.descriptor);
@@ -286,7 +322,7 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
         setScanningProgress(`Scanning: ${count}/${total} (${percent}%)`);
         
         // Yield to main thread to prevent UI freezing
-        await new Promise(resolve => setTimeout(resolve, 10));
+        await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 15)));
       }
 
       if (totalErrors > 0 && allMatchedIds.size === 0) {
@@ -313,9 +349,11 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
   };
 
   // Filter files if selfie is uploaded
-  const displayFiles = isFilterActive
-    ? files.filter(f => f.mimeType === 'application/vnd.google-apps.folder' || matchedFiles.has(f.id))
-    : files;
+  const displayFiles = React.useMemo(() => {
+    return isFilterActive
+      ? files.filter(f => f.mimeType === 'application/vnd.google-apps.folder' || matchedFiles.has(f.id))
+      : files;
+  }, [isFilterActive, files, matchedFiles]);
 
   // --- Download Logic ---
   const requestStoragePermission = async () => {
@@ -323,7 +361,53 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
       try {
         const status = await Filesystem.checkPermissions();
         if (status.publicStorage !== 'granted') await Filesystem.requestPermissions();
-      } catch (e) { console.error("Permission request failed", e); }
+      } catch (e) { console.error("FS Permission request failed", e); }
+    }
+  };
+
+  const saveToDevice = async (fileName: string, base64Data: string, isImage: boolean) => {
+    try {
+      if (Capacitor.isNativePlatform()) {
+        const publicPath = isImage ? `Pictures/Chitroborno/${fileName}` : `Download/Chitroborno/${fileName}`;
+        
+        try {
+          // Try saving to public storage first (Android 10+)
+          await Filesystem.writeFile({
+            path: publicPath,
+            data: base64Data,
+            directory: Directory.ExternalStorage,
+            recursive: true
+          });
+          
+          // Trigger media scanner
+          if (isImage) {
+            try { await Media.savePhoto({ path: publicPath }); } catch (e) { /* ignore */ }
+          }
+        } catch (e) {
+          // Fallback to Media plugin directly
+          if (isImage) {
+            await Media.savePhoto({
+              path: `data:image/jpeg;base64,${base64Data}`,
+              album: 'Chitroborno'
+            });
+          } else {
+            // Fallback for non-images
+            await Filesystem.writeFile({
+              path: `Chitroborno/${fileName}`,
+              data: base64Data,
+              directory: Directory.Documents,
+              recursive: true
+            });
+          }
+        }
+      } else {
+        // For Web Browser fallback
+        const blob = await (await fetch(`data:application/octet-stream;base64,${base64Data}`)).blob();
+        saveAs(blob, fileName);
+      }
+    } catch (err) {
+      console.error("saveToDevice failed:", err);
+      throw err;
     }
   };
 
@@ -338,7 +422,7 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
 
     if (Capacitor.isNativePlatform()) {
         await requestStoragePermission();
-        setDownloading(true); setDownloadProgress("ডাউনলোড হচ্ছে...");
+        setDownloading(true); setDownloadProgress("ডাউনলোড হচ্ছে... (1/1)");
         try {
             const fileName = `Chitroborno_${new Date().getTime()}_${file.name}`;
             const response = await fetch(downloadUrl);
@@ -350,55 +434,37 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
                 reader.readAsDataURL(blob);
             });
             
-            // Save to Filesystem first
-            const savedFile = await Filesystem.writeFile({ 
-              path: fileName, 
-              data: base64Data, 
-              directory: Directory.Cache 
-            });
+            const isImage = file.mimeType.includes('image');
+            await saveToDevice(fileName, base64Data, isImage);
 
-            console.log("File saved to cache:", savedFile.uri);
-
-            // If it's an image, save to Gallery
-            if (file.mimeType.includes('image')) {
-              try {
-                // @ts-ignore - album is supported in newer versions of the plugin
-                await Media.savePhoto({ path: savedFile.uri, album: 'Chitroborno' });
-                console.log("Image saved to gallery");
-              } catch (mediaErr) {
-                console.error("Media.savePhoto failed, falling back to Documents:", mediaErr);
-                await Filesystem.copy({
-                  from: fileName,
-                  to: `Chitroborno/${fileName}`,
-                  directory: Directory.Cache,
-                  toDirectory: Directory.Documents
-                });
-              }
-            } else {
-              // For other files, move to Documents
-              await Filesystem.copy({
-                from: fileName,
-                to: `Chitroborno/${fileName}`,
-                directory: Directory.Cache,
-                toDirectory: Directory.Documents
-              });
-            }
-
-            setDownloadProgress("গ্যালারিতে সেভ হয়েছে!");
-            setTimeout(() => setDownloadProgress(null), 3000);
+            setDownloadProgress("গ্যালারিতে সেভ হয়েছে! (100%)");
         } catch (err) { 
           console.error("Download error:", err);
-          alert("ডাউনলোডে সমস্যা হয়েছে!"); 
+          setDownloadProgress("ডাউনলোডে সমস্যা হয়েছে!"); 
         } 
-        finally { setDownloading(false); }
+        finally { 
+          setTimeout(() => {
+            setDownloading(false);
+            setDownloadProgress(null);
+          }, 3000);
+        }
         return;
     }
     try {
+      setDownloading(true);
+      setDownloadProgress("ডাউনলোড হচ্ছে... (1/1)");
       const response = await fetch(downloadUrl);
       const blob = await response.blob();
       saveAs(blob, file.name);
+      setDownloadProgress("ডাউনলোড সম্পন্ন! (100%)");
     } catch (fetchErr) {
       const a = document.createElement('a'); a.href = file.webContentLink || downloadUrl; a.download = file.name; a.target = '_blank'; a.click();
+      setDownloadProgress("ডাউনলোড শুরু হয়েছে।");
+    } finally {
+      setTimeout(() => {
+        setDownloading(false);
+        setDownloadProgress(null);
+      }, 3000);
     }
   };
 
@@ -409,19 +475,10 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
 
     try {
       const filesToDownload = Array.from(selectedFiles).map(id => displayFiles.find(f => f.id === id)).filter(Boolean) as DriveFile[];
-      
-      // Android WebView Workaround for multiple files
-      if (navigator.userAgent.match(/Android/i) && !Capacitor.isNativePlatform()) {
-        for (let i = 0; i < filesToDownload.length; i++) {
-          await downloadFile(filesToDownload[i]);
-          if (i < filesToDownload.length - 1) await new Promise(resolve => setTimeout(resolve, 1500));
-        }
-        setDownloading(false); setSelectedFiles(new Set());
-        return;
-      }
+      const total = filesToDownload.length;
+      let count = 0;
 
       if (Capacitor.isNativePlatform()) {
-        let count = 0; const total = filesToDownload.length;
         for (const file of filesToDownload) {
           count++; setDownloadProgress(`ডাউনলোড হচ্ছে: ${count}/${total} (${Math.round((count / total) * 100)}%)`);
           const downloadUrl = getDownloadUrl(file.id);
@@ -435,54 +492,80 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
                 reader.readAsDataURL(blob);
             });
             
-            // Save to Filesystem first
-            const savedFile = await Filesystem.writeFile({ 
-              path: fileName, 
-              data: base64Data, 
-              directory: Directory.Cache 
-            });
-
-            console.log("File saved to cache:", savedFile.uri);
-
-            // If it's an image, save to Gallery
-            if (file.mimeType.includes('image')) {
-              try {
-                // @ts-ignore - album is supported in newer versions of the plugin
-                await Media.savePhoto({ path: savedFile.uri, album: 'Chitroborno' });
-              } catch (mediaErr) {
-                console.error("Media.savePhoto failed for", file.name, mediaErr);
-                await Filesystem.copy({
-                  from: fileName,
-                  to: `Chitroborno/${fileName}`,
-                  directory: Directory.Cache,
-                  toDirectory: Directory.Documents
-                });
-              }
-            } else {
-              // For other files, move to Documents
-              await Filesystem.copy({
-                from: fileName,
-                to: `Chitroborno/${fileName}`,
-                directory: Directory.Cache,
-                toDirectory: Directory.Documents
-              });
-            }
+            const isImage = file.mimeType.includes('image');
+            await saveToDevice(fileName, base64Data, isImage);
           } catch (err) { console.error('Download failed for', file.name, err); }
         }
-        setDownloadProgress("সবগুলো ছবি সেভ হয়েছে!");
-        setTimeout(() => setDownloadProgress(null), 4000);
-        setDownloading(false); setSelectedFiles(new Set());
-        return;
+      } else {
+        // Web/Mobile Browser: Sequential individual downloads
+        setDownloadProgress("ডাউনলোড শুরু হচ্ছে...");
+        for (let i = 0; i < filesToDownload.length; i++) {
+          const file = filesToDownload[i];
+          count++;
+          setDownloadProgress(`ডাউনলোড হচ্ছে: ${count}/${total} (${Math.round((count / total) * 100)}%)`);
+          
+          const downloadUrl = getDownloadUrl(file.id);
+          const fileName = `Chitroborno_${new Date().getTime()}_${file.name}`;
+
+          // If running inside Android WebView with our interface
+          if ((window as any).Android && (window as any).Android.downloadFile) {
+            try {
+              const response = await fetch(downloadUrl);
+              const blob = await response.blob();
+              const base64Data = await new Promise<string>((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = reject;
+                reader.onload = () => resolve((reader.result as string).split(',')[1]);
+                reader.readAsDataURL(blob);
+              });
+              const isImage = file.mimeType.includes('image');
+              await saveToDevice(fileName, base64Data, isImage);
+              continue; // Move to next file
+            } catch (e) { 
+              console.error("Android interface download failed", e); 
+            }
+          }
+
+          try {
+            const response = await fetch(downloadUrl);
+            const blob = await response.blob();
+            
+            // Use a more direct way to trigger download for mobile browsers
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = file.name;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
+            
+            // Small delay to help browser handle multiple downloads
+            if (i < filesToDownload.length - 1) {
+              await new Promise(resolve => setTimeout(resolve, 800));
+            }
+          } catch (err) {
+            console.error('Web download failed for', file.name, err);
+            // Fallback to direct link
+            window.open(file.webContentLink || downloadUrl, '_blank');
+            await new Promise(resolve => setTimeout(resolve, 1500));
+          }
+        }
+        setDownloadProgress("ডাউনলোড সম্পন্ন! ছবিগুলো আপনার ফোনের 'Downloads' ফোল্ডারে পাবেন।");
+        setTimeout(() => setDownloadProgress(null), 5000);
       }
-      for (let i = 0; i < filesToDownload.length; i++) {
-        const file = filesToDownload[i];
-        const iframe = document.createElement('iframe'); iframe.style.display = 'none'; iframe.src = getDownloadUrl(file.id);
-        document.body.appendChild(iframe);
-        setTimeout(() => { if (document.body.contains(iframe)) document.body.removeChild(iframe); }, 15000);
-        if (i < filesToDownload.length - 1) await new Promise(resolve => setTimeout(resolve, 1500));
-      }
-    } catch (err) { alert('Failed to download some files.'); } 
-    finally { if (!Capacitor.isNativePlatform()) { setDownloading(false); setSelectedFiles(new Set()); } }
+      
+      setDownloadProgress(Capacitor.isNativePlatform() ? "সবগুলো ছবি সেভ হয়েছে!" : "ডাউনলোড শেষ হয়েছে!");
+      setSelectedFiles(new Set());
+    } catch (err) { 
+      console.error('Download error:', err);
+      setDownloadProgress("ডাউনলোড ব্যর্থ হয়েছে।");
+    } finally { 
+      setTimeout(() => {
+        setDownloading(false);
+        setDownloadProgress(null);
+      }, 3000);
+    }
   };
 
   const getHighResImage = (file: DriveFile) => file.thumbnailLink ? file.thumbnailLink.replace(/=s\d+/, '=s1000') : '';
@@ -534,6 +617,29 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
             >
               Cancel
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Download Progress Overlay */}
+      {downloading && downloadProgress && (
+        <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-6">
+          <div className="bg-gray-900 border border-white/10 rounded-2xl p-8 max-w-sm w-full text-center shadow-2xl">
+            <Loader2 size={48} className="animate-spin text-blue-500 mx-auto mb-6" />
+            <h3 className="text-xl font-bold text-white mb-2">ডাউনলোড হচ্ছে...</h3>
+            <p className="text-blue-400 font-mono text-lg mb-4">{downloadProgress}</p>
+            <div className="w-full bg-white/10 rounded-full h-2 mb-4 overflow-hidden">
+              <div 
+                className="bg-blue-500 h-full transition-all duration-300" 
+                style={{ 
+                  width: `${(() => {
+                    const match = downloadProgress.match(/\((\d+)%\)/);
+                    return match ? match[1] : '0';
+                  })()}%` 
+                }}
+              />
+            </div>
+            <p className="text-white/40 text-xs">দয়া করে অপেক্ষা করুন, ফাইলগুলো আপনার ডিভাইসে সেভ হচ্ছে।</p>
           </div>
         </div>
       )}
@@ -609,7 +715,7 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
           <div className="flex items-center justify-center h-full text-white/50"><p>No matching photos found.</p></div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-            {displayFiles.map(file => {
+            {displayFiles.slice(0, visibleCount).map(file => {
               const isFolder = file.mimeType === 'application/vnd.google-apps.folder';
               const isVideo = file.mimeType.includes('video');
               const isSelected = selectedFiles.has(file.id);
@@ -626,7 +732,7 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
               return (
                 <div key={file.id} className={`relative aspect-square rounded-xl overflow-hidden cursor-pointer group border-2 transition-all ${isSelected ? 'border-blue-500' : 'border-transparent hover:border-white/30'}`} onClick={() => setPreviewFile(file)}>
                   {file.thumbnailLink ? (
-                    <img src={file.thumbnailLink.replace(/=s\d+/, '=s400')} alt={file.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" crossOrigin="anonymous" />
+                    <img src={file.thumbnailLink.replace(/=s\d+/, '=s400')} alt={file.name} loading="lazy" className="w-full h-full object-cover" referrerPolicy="no-referrer" crossOrigin="anonymous" />
                   ) : (
                     <div className="w-full h-full bg-gray-800 flex items-center justify-center">
                       {isVideo ? <Video size={32} className="text-white/50" /> : <ImageIcon size={32} className="text-white/50" />}
