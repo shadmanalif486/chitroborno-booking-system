@@ -3,6 +3,7 @@ import { Download, X, CheckSquare, Square, Image as ImageIcon, Video, Loader2, P
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import { fetchDriveFiles, extractFolderId, DriveFile, getDownloadUrl } from '../services/googleDriveService';
+import * as faceapi from '@vladmandic/face-api';
 
 // Capacitor Imports
 import { Capacitor } from '@capacitor/core';
@@ -25,10 +26,13 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
   const [previewFile, setPreviewFile] = useState<DriveFile | null>(null);
   
   // Face Recognition States
+  const [modelsLoaded, setModelsLoaded] = useState(false);
   const [isFilterActive, setIsFilterActive] = useState(false);
   const [matchedFiles, setMatchedFiles] = useState<Set<string>>(new Set());
   const [scanningProgress, setScanningProgress] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [showSelfieOptions, setShowSelfieOptions] = useState(false);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const touchStartRef = useRef<number | null>(null);
   const touchEndRef = useRef<number | null>(null);
@@ -72,6 +76,30 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
     }
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    const loadModels = async () => {
+      try {
+        const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+        await Promise.all([
+          faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
+          faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+          faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+          faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+        ]);
+        setModelsLoaded(true);
+        
+        // Warm up models with a dummy image to prevent initial lag
+        const dummyCanvas = document.createElement('canvas');
+        dummyCanvas.width = 1;
+        dummyCanvas.height = 1;
+        await faceapi.detectSingleFace(dummyCanvas, new faceapi.TinyFaceDetectorOptions());
+      } catch (e) {
+        console.error("Failed to load face-api models", e);
+      }
+    };
+    loadModels();
   }, []);
 
   const handleClose = () => {
@@ -162,32 +190,53 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
     const file = e.target.files?.[0];
     if (!file) return;
     
-    // Reset input so the same file can be selected again
-    if (fileInputRef.current) fileInputRef.current.value = '';
+    // Reset inputs so the same file can be selected again
+    if (cameraInputRef.current) cameraInputRef.current.value = '';
+    if (galleryInputRef.current) galleryInputRef.current.value = '';
 
-    setScanningProgress("Uploading & Analyzing Selfie...");
+    if (!modelsLoaded) {
+      alert("Face recognition models are still loading. Please wait a moment and try again.");
+      return;
+    }
+
+    setScanningProgress("Analyzing Selfie...");
+    // Small delay to allow UI to update before heavy computation
+    await new Promise(resolve => setTimeout(resolve, 100));
+
     try {
-      // Step 1: Upload selfie and get scan session ID
-      const formData = new FormData();
-      formData.append('selfie', file);
-      
-      const initResponse = await fetch('/api/init-scan', {
-        method: 'POST',
-        body: formData
+      // 1. Process Selfie
+      const imgUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.src = imgUrl;
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
       });
 
-      if (!initResponse.ok) {
-        const errData = await initResponse.json();
-        throw new Error(errData.error || 'Failed to analyze selfie');
+      setScanningProgress("Processing Face...");
+      await new Promise(resolve => setTimeout(resolve, 50));
+
+      // Use SSD for the selfie to get the most accurate baseline descriptor
+      const selfieDetection = await faceapi.detectSingleFace(img, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4 }))
+        .withFaceLandmarks()
+        .withFaceDescriptor();
+
+      if (!selfieDetection) {
+        throw new Error("No face detected in selfie. Please try another clear photo.");
       }
 
-      const { selfieId } = await initResponse.json();
+      const faceMatcher = new faceapi.FaceMatcher(selfieDetection.descriptor, 0.55); // 0.55 is a good balance for accuracy
       
-      // Step 2: Prepare gallery images
-      const imageFiles = files.filter(f => f.mimeType.includes('image')).map(f => ({
-        id: f.id,
-        url: f.thumbnailLink ? f.thumbnailLink.replace(/=s\d+/, '=s800') : ''
-      })).filter(f => f.url);
+      setScanningProgress("Preparing Gallery...");
+      await new Promise(resolve => setTimeout(resolve, 50));
+
+      // 2. Prepare gallery images
+      const imageFiles = files.filter(f => f.mimeType.includes('image')).map(f => {
+        // Use a smaller thumbnail (s400) for much faster loading and processing
+        // Fallback to getDownloadUrl if thumbnailLink is missing
+        const url = f.thumbnailLink ? f.thumbnailLink.replace(/=s\d+/, '=s400') : getDownloadUrl(f.id);
+        return { id: f.id, url };
+      }).filter(f => f.url);
 
       if (imageFiles.length === 0) {
         alert("No images found in this folder to scan.");
@@ -196,74 +245,52 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
 
       let count = 0;
       const total = imageFiles.length;
-      const batchSize = 5;
       const allMatchedIds = new Set<string>();
-      let totalProcessed = 0;
       let totalErrors = 0;
 
-      const getBase64FromUrl = async (url: string): Promise<string> => {
-        return new Promise((resolve, reject) => {
-          const img = new window.Image();
-          img.crossOrigin = 'anonymous';
-          img.onload = () => {
-            const canvas = document.createElement('canvas');
-            canvas.width = img.width;
-            canvas.height = img.height;
-            const ctx = canvas.getContext('2d');
-            if (ctx) {
-              ctx.drawImage(img, 0, 0);
-              resolve(canvas.toDataURL('image/jpeg', 0.8));
-            } else {
-              reject(new Error('Canvas context null'));
-            }
-          };
-          img.onerror = () => reject(new Error('Image load error'));
-          img.src = url;
-        });
-      };
-
-      // Step 3: Scan in batches and update progress
+      // 3. Scan gallery images in small batches for speed without freezing UI
+      const batchSize = 4;
       for (let i = 0; i < total; i += batchSize) {
         const batch = imageFiles.slice(i, i + batchSize);
         
-        const batchFormData = new FormData();
-        batchFormData.append('selfieId', selfieId);
-
-        // Fetch images as Blobs on the client and append to FormData
-        await Promise.all(batch.map(async (file) => {
+        await Promise.all(batch.map(async (galleryFile) => {
           try {
-            const response = await fetch(file.url);
-            if (!response.ok) throw new Error('Fetch failed');
-            const blob = await response.blob();
-            // Use file.id as the filename so the backend knows which image matched
-            batchFormData.append('galleryImages', blob, file.id);
+            const galleryImg = new Image();
+            galleryImg.crossOrigin = 'anonymous';
+            galleryImg.src = galleryFile.url;
+            await new Promise((resolve, reject) => {
+              galleryImg.onload = resolve;
+              galleryImg.onerror = reject;
+            });
+
+            // Use TinyFaceDetector for gallery images - it's significantly faster
+            const detections = await faceapi.detectAllFaces(galleryImg, new faceapi.TinyFaceDetectorOptions({ scoreThreshold: 0.3 }))
+              .withFaceLandmarks()
+              .withFaceDescriptors();
+
+            for (const d of detections) {
+              const bestMatch = faceMatcher.findBestMatch(d.descriptor);
+              if (bestMatch.label !== 'unknown') {
+                allMatchedIds.add(galleryFile.id);
+                break; // Found the person in this image
+              }
+            }
           } catch (e) {
-            console.warn(`Failed to fetch image ${file.id} as blob`, e);
+            console.error(`Error processing image ${galleryFile.id}:`, e);
+            totalErrors++;
           }
         }));
-
-        const batchResponse = await fetch('/api/scan-batch', {
-          method: 'POST',
-          body: batchFormData
-        });
-
-        if (batchResponse.ok) {
-          const { matchedIds, processedCount, errors } = await batchResponse.json();
-          matchedIds.forEach((id: string) => allMatchedIds.add(id));
-          if (processedCount) totalProcessed += processedCount;
-          if (errors && errors.length > 0) {
-            totalErrors += errors.length;
-            console.warn("Batch errors:", errors);
-          }
-        }
 
         count += batch.length;
         const percent = Math.round((count / total) * 100);
         setScanningProgress(`Scanning: ${count}/${total} (${percent}%)`);
+        
+        // Yield to main thread to prevent UI freezing
+        await new Promise(resolve => setTimeout(resolve, 10));
       }
 
-      if (totalErrors > 0 && totalProcessed === 0) {
-        alert("Failed to process images. The images might be private or blocked.");
+      if (totalErrors > 0 && allMatchedIds.size === 0) {
+        alert(`Failed to scan images. (${totalErrors} errors). The images might be too large or restricted.`);
       } else if (allMatchedIds.size === 0) {
         alert("No matching photos found in this folder.");
       } else {
@@ -272,7 +299,7 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
       }
     } catch (err: any) {
       console.error("Scan error", err);
-      alert(err.message || "Error analyzing selfie.");
+      alert(err.message || "Error analyzing selfie. Please try again.");
     } finally {
       setScanningProgress(null);
     }
@@ -281,7 +308,8 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
   const clearSelfie = () => {
     setIsFilterActive(false);
     setMatchedFiles(new Set());
-    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (cameraInputRef.current) cameraInputRef.current.value = '';
+    if (galleryInputRef.current) galleryInputRef.current.value = '';
   };
 
   // Filter files if selfie is uploaded
@@ -321,10 +349,33 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
                 reader.onload = () => resolve((reader.result as string).split(',')[1]);
                 reader.readAsDataURL(blob);
             });
-            await Filesystem.writeFile({ path: `Chitroborno/${fileName}`, data: base64Data, directory: Directory.Documents, recursive: true });
+            
+            // Save to Filesystem first
+            const savedFile = await Filesystem.writeFile({ 
+              path: fileName, 
+              data: base64Data, 
+              directory: Directory.Cache 
+            });
+
+            // If it's an image, save to Gallery
+            if (file.mimeType.includes('image')) {
+              await Media.savePhoto({ path: savedFile.uri });
+            } else {
+              // For other files, move to Documents
+              await Filesystem.copy({
+                from: fileName,
+                to: `Chitroborno/${fileName}`,
+                directory: Directory.Cache,
+                toDirectory: Directory.Documents
+              });
+            }
+
             setDownloadProgress("গ্যালারিতে সেভ হয়েছে!");
             setTimeout(() => setDownloadProgress(null), 3000);
-        } catch (err) { alert("ডাউনলোডে সমস্যা হয়েছে!"); } 
+        } catch (err) { 
+          console.error("Download error:", err);
+          alert("ডাউনলোডে সমস্যা হয়েছে!"); 
+        } 
         finally { setDownloading(false); }
         return;
     }
@@ -369,7 +420,26 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
                 reader.onload = () => resolve((reader.result as string).split(',')[1]);
                 reader.readAsDataURL(blob);
             });
-            await Filesystem.writeFile({ path: `Chitroborno/${fileName}`, data: base64Data, directory: Directory.Documents, recursive: true });
+            
+            // Save to Filesystem first
+            const savedFile = await Filesystem.writeFile({ 
+              path: fileName, 
+              data: base64Data, 
+              directory: Directory.Cache 
+            });
+
+            // If it's an image, save to Gallery
+            if (file.mimeType.includes('image')) {
+              await Media.savePhoto({ path: savedFile.uri });
+            } else {
+              // For other files, move to Documents
+              await Filesystem.copy({
+                from: fileName,
+                to: `Chitroborno/${fileName}`,
+                directory: Directory.Cache,
+                toDirectory: Directory.Documents
+              });
+            }
           } catch (err) { console.error('Download failed for', file.name, err); }
         }
         setDownloadProgress("সবগুলো ছবি সেভ হয়েছে!");
@@ -393,8 +463,53 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
   return (
     <div className="fixed inset-0 bg-black/90 z-50 flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       
-      {/* Hidden File Input for Selfie */}
-      <input type="file" accept="image/*" capture="user" ref={fileInputRef} className="hidden" onChange={handleSelfieUpload} />
+      {/* Hidden File Inputs for Selfie */}
+      <input type="file" accept="image/*" capture="user" ref={cameraInputRef} className="hidden" onChange={handleSelfieUpload} />
+      <input type="file" accept="image/*" ref={galleryInputRef} className="hidden" onChange={handleSelfieUpload} />
+
+      {/* Selfie Options Modal */}
+      {showSelfieOptions && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={() => setShowSelfieOptions(false)}>
+          <div className="bg-gray-900 border border-white/10 rounded-2xl w-full max-w-xs overflow-hidden shadow-2xl animate-in fade-in zoom-in duration-200" onClick={e => e.stopPropagation()}>
+            <div className="p-4 border-b border-white/10">
+              <h3 className="text-white font-bold text-center">Find Your Photos</h3>
+              <p className="text-white/50 text-xs text-center mt-1">Take a selfie or upload an existing one</p>
+            </div>
+            <div className="flex flex-col">
+              <button 
+                onClick={() => { setShowSelfieOptions(false); cameraInputRef.current?.click(); }}
+                className="flex items-center gap-3 p-4 hover:bg-white/5 text-white transition border-b border-white/5"
+              >
+                <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center text-purple-400">
+                  <Camera size={20} />
+                </div>
+                <div className="text-left">
+                  <p className="font-bold text-sm">Take Live Selfie</p>
+                  <p className="text-xs text-white/40">Use your camera now</p>
+                </div>
+              </button>
+              <button 
+                onClick={() => { setShowSelfieOptions(false); galleryInputRef.current?.click(); }}
+                className="flex items-center gap-3 p-4 hover:bg-white/5 text-white transition"
+              >
+                <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center text-blue-400">
+                  <ImageIcon size={20} />
+                </div>
+                <div className="text-left">
+                  <p className="font-bold text-sm">Upload from Gallery</p>
+                  <p className="text-xs text-white/40">Choose an existing photo</p>
+                </div>
+              </button>
+            </div>
+            <button 
+              onClick={() => setShowSelfieOptions(false)}
+              className="w-full p-4 text-white/50 text-sm font-medium hover:bg-white/5 transition border-t border-white/10"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="flex items-center justify-between p-4 bg-black/50 text-white border-b border-white/10 flex-wrap gap-2">
         <div className="flex items-center gap-3">
@@ -416,13 +531,13 @@ export const DriveGallery: React.FC<DriveGalleryProps> = ({ folderUrl, onClose, 
               </button>
             ) : (
               <button 
-                onClick={() => fileInputRef.current?.click()}
-                disabled={scanningProgress !== null}
+                onClick={() => setShowSelfieOptions(true)}
+                disabled={scanningProgress !== null || !modelsLoaded}
                 className="flex items-center gap-2 px-3 py-1.5 rounded bg-purple-600 hover:bg-purple-700 disabled:opacity-50 transition"
               >
-                {scanningProgress ? <Loader2 size={18} className="animate-spin" /> : <Camera size={18} />}
+                {(scanningProgress || !modelsLoaded) ? <Loader2 size={18} className="animate-spin" /> : <Camera size={18} />}
                 <span className="text-sm font-bold">
-                  {scanningProgress ? scanningProgress : 'Find Me'}
+                  {scanningProgress ? scanningProgress : (!modelsLoaded ? 'Loading AI...' : 'Find Me')}
                 </span>
               </button>
             )

@@ -71,46 +71,85 @@ async function loadModels() {
 // Start loading models in the background
 loadModels();
 
-// Store active scans in memory
+// Store active scans in memory with a longer timeout for mobile users
 const activeScans = new Map<string, Float32Array>();
 
 app.post('/api/init-scan', upload.single('selfie'), async (req, res) => {
   try {
-    if (!modelsLoaded) {
-      await loadModels();
-    }
+    if (!modelsLoaded) await loadModels();
 
     const selfieFile = req.file;
-    if (!selfieFile) {
-      return res.status(400).json({ error: 'No selfie provided' });
-    }
+    if (!selfieFile) return res.status(400).json({ error: 'No selfie provided' });
 
-    // 1. Process Selfie with slightly lower confidence to ensure it detects the face
+    // Process Selfie with high accuracy
     const selfieImg = await loadImage(selfieFile.buffer);
     const selfieDetection = await faceapi.detectSingleFace(selfieImg as any, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4 }))
       .withFaceLandmarks()
       .withFaceDescriptor();
 
     if (!selfieDetection) {
-      return res.status(400).json({ error: 'No face detected in selfie. Please try another clear photo.' });
+      return res.status(400).json({ error: 'No face detected in selfie. Please try a clear photo.' });
     }
 
     const selfieId = crypto.randomUUID();
     activeScans.set(selfieId, selfieDetection.descriptor);
 
-    // Auto-cleanup after 15 minutes
-    setTimeout(() => activeScans.delete(selfieId), 15 * 60 * 1000);
+    // Auto-cleanup after 30 minutes for mobile sessions
+    setTimeout(() => activeScans.delete(selfieId), 30 * 60 * 1000);
 
     res.json({ selfieId });
   } catch (error) {
     console.error('Init scan error:', error);
-    res.status(500).json({ error: 'Internal server error during selfie analysis' });
+    res.status(500).json({ error: 'Server error during analysis' });
   }
 });
 
-app.post('/api/scan-batch', upload.array('galleryImages', 20), async (req, res) => {
+app.post('/api/scan-batch', async (req, res) => {
   try {
-    const { selfieId } = req.body;
+    const { selfieId, files } = req.body;
+    const descriptor = activeScans.get(selfieId);
+
+    if (!descriptor) return res.status(400).json({ error: 'Session expired. Please re-upload selfie.' });
+
+    const faceMatcher = new faceapi.FaceMatcher(descriptor, 0.55);
+    const matchedIds: string[] = [];
+    const errors: any[] = [];
+    let processedCount = 0;
+
+    // Sequential processing to keep CPU load stable and avoid OOM
+    for (const file of files) {
+      try {
+        const response = await fetch(file.url);
+        if (!response.ok) throw new Error(`Fetch failed: ${response.status}`);
+        
+        const buffer = Buffer.from(await response.arrayBuffer());
+        const img = await loadImage(buffer);
+
+        const detections = await faceapi.detectAllFaces(img as any, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.3 }))
+          .withFaceLandmarks()
+          .withFaceDescriptors();
+
+        processedCount++;
+        for (const d of detections) {
+          if (faceMatcher.findBestMatch(d.descriptor).label !== 'unknown') {
+            matchedIds.push(file.id);
+            break;
+          }
+        }
+      } catch (err: any) {
+        errors.push({ id: file.id, error: err.message });
+      }
+    }
+
+    res.json({ matchedIds, processedCount, errors });
+  } catch (error) {
+    res.status(500).json({ error: 'Batch scan failed' });
+  }
+});
+
+app.post('/api/scan-batch', async (req, res) => {
+  try {
+    const { selfieId, files } = req.body;
     const descriptor = activeScans.get(selfieId);
 
     if (!descriptor) {
@@ -123,15 +162,28 @@ app.post('/api/scan-batch', upload.array('galleryImages', 20), async (req, res) 
     const errors: any[] = [];
     let processedCount = 0;
 
-    const files = req.files as Express.Multer.File[];
-
     if (!files || files.length === 0) {
       return res.json({ matchedIds, processedCount: 0, errors: ['No files received'] });
     }
 
-    await Promise.all(files.map(async (file) => {
+    // Process sequentially to avoid Out Of Memory (OOM) crashes
+    for (const file of files) {
       try {
-        const img = await loadImage(file.buffer);
+        const response = await fetch(file.url, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+            'Accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8'
+          }
+        });
+        
+        if (!response.ok) {
+          errors.push({ id: file.id, error: `Fetch failed: ${response.status} ${response.statusText}` });
+          continue;
+        }
+        
+        const arrayBuffer = await response.arrayBuffer();
+        const buffer = Buffer.from(arrayBuffer);
+        const img = await loadImage(buffer);
 
         // Lower confidence to 0.3 to catch faces in different lighting/angles in the gallery
         const detections = await faceapi.detectAllFaces(img as any, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.3 }))
@@ -143,15 +195,15 @@ app.post('/api/scan-batch', upload.array('galleryImages', 20), async (req, res) 
         for (const d of detections) {
           const bestMatch = faceMatcher.findBestMatch(d.descriptor);
           if (bestMatch.label !== 'unknown') {
-            matchedIds.push(file.originalname); // originalname contains the file.id
+            matchedIds.push(file.id);
             break; // Found the person in this image
           }
         }
       } catch (err: any) {
-        errors.push({ id: file.originalname, error: err.message });
-        console.error(`Error processing image ${file.originalname}:`, err);
+        errors.push({ id: file.id, error: err.message });
+        console.error(`Error processing image ${file.id}:`, err);
       }
-    }));
+    }
 
     res.json({ matchedIds, processedCount, errors });
   } catch (error) {

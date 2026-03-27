@@ -5,6 +5,6 @@ const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS
 
 export const supabase = createClient(supabaseUrl, supabaseKey, {
   global: {
-    fetch: (...args) => fetch(...args),
+    fetch: fetch.bind(globalThis),
   },
 });
