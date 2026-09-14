@@ -2421,7 +2421,8 @@ const getBookingEventDateDisplay = (b: BookingData) => {
         b.holudDate && `${b.holudDate} (Holud)`,
         b.weddingDate && `${b.weddingDate} (Wedding)`,
         b.receptionDate && `${b.receptionDate} (Reception)`,
-        b.otherEventDate && `${b.otherEventDate} (Other)`
+        b.otherEventDate && `${b.otherEventDate} (Other)`,
+        ...(b.extraDates || []).map(ed => ed.date && `${ed.date} (${ed.title || 'Other'})`)
     ].filter(Boolean);
     return dates.length > 0 ? dates.join(', ') : b.bookingDate;
 };
@@ -2458,6 +2459,9 @@ const AccountsDashboard = () => {
 
             bookings.forEach(b => {
                 const dates = [b.weddingDate, b.holudDate, b.receptionDate, b.otherEventDate].filter(Boolean);
+                if (b.extraDates) {
+                    b.extraDates.forEach(ed => { if (ed.date) dates.push(ed.date); });
+                }
                 
                 dates.forEach(date => {
                     if (date) {
@@ -2512,6 +2516,9 @@ const AccountsDashboard = () => {
             ? allBookings 
             : allBookings.filter(b => {
                 const eventDates = [b.weddingDate, b.holudDate, b.receptionDate, b.otherEventDate].filter(Boolean);
+                if (b.extraDates) {
+                    b.extraDates.forEach(ed => { if (ed.date) eventDates.push(ed.date); });
+                }
                 // Assign to the first valid event date to prevent double counting across months
                 // and to strictly align with event dates (not booking dates)
                 if (eventDates.length > 0) {
@@ -2577,6 +2584,9 @@ const AccountsDashboard = () => {
             
             let eventCount = 1;
             const dates = [b.weddingDate, b.holudDate, b.receptionDate, b.otherEventDate].filter(Boolean);
+            if (b.extraDates) {
+                b.extraDates.forEach(ed => { if (ed.date) dates.push(ed.date); });
+            }
             if (selectedMonth !== 'all') {
                 const monthDates = dates.filter(date => date && date.startsWith(selectedMonth));
                 eventCount = monthDates.length > 0 ? monthDates.length : 1;
@@ -4381,6 +4391,11 @@ const CalendarView = ({ bookings, onSelectBooking }: { bookings: BookingData[]; 
             if (b.weddingDate === dateStr) dayEvents.push({ clientName: b.clientName, eventType: 'Wedding', id: `${b.id}-wedding`, booking: b });
             if (b.receptionDate === dateStr) dayEvents.push({ clientName: b.clientName, eventType: 'Reception', id: `${b.id}-reception`, booking: b });
             if (b.otherEventDate === dateStr) dayEvents.push({ clientName: b.clientName, eventType: 'Other', id: `${b.id}-other`, booking: b });
+            if (b.extraDates && b.extraDates.length > 0) {
+                b.extraDates.forEach((ed, idx) => {
+                    if (ed.date === dateStr) dayEvents.push({ clientName: b.clientName, eventType: ed.title || 'Other', id: `${b.id}-extra-${idx}`, booking: b });
+                });
+            }
         });
         
         days.push(
