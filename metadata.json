@@ -1,6 +1,6 @@
 {
-  "name": "Remix: Chitroborno - চিত্রবর্ণ",
-  "description": "A comprehensive photography management SaaS for Chitroborno, featuring client booking, worker scheduling, gallery delivery, and a robust admin panel.",
+  "name": "Chitroborno - চিত্রবর্ণ",
+  "description": "Chitroborno (চিত্রবর্ণ) provides premium candid wedding photography and cinematic videography in Bangladesh. We beautifully capture the magic of your special day.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
