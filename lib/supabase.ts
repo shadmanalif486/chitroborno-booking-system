@@ -65,26 +65,5 @@ export const supabase = createClient(supabaseUrl, supabaseKey, {
     autoRefreshToken: true,
     detectSessionInUrl: true,
     storage: getSafeStorage() as any
-  },
-  global: {
-    fetch: async (url, options) => {
-      const response = await fetch(url, options);
-      // If token refresh fails with invalid grant / refresh token not found, clean up stale local token
-      if (typeof url === 'string' && url.includes('/auth/v1/token') && response.status === 400) {
-        try {
-          const clone = response.clone();
-          const text = await clone.text();
-          if (text.includes('Refresh Token Not Found') || text.includes('Invalid Refresh Token') || text.includes('invalid_grant')) {
-            console.warn('Supabase Auth: Stale refresh token rejected by server, cleaning storage.');
-            if (typeof window !== 'undefined') {
-              Object.keys(localStorage).forEach(k => {
-                if (k.includes('-auth-token')) localStorage.removeItem(k);
-              });
-            }
-          }
-        } catch (_) {}
-      }
-      return response;
-    }
   }
 });
