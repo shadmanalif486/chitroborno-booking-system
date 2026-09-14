@@ -1,0 +1,118 @@
+{
+  "entities": {
+    "Photo": {
+      "title": "Photo",
+      "description": "A photograph in the portfolio",
+      "type": "object",
+      "properties": {
+        "url": { "type": "string", "description": "Download URL of the photo" },
+        "category": { "type": "string", "enum": ["Holud", "Wedding", "Reception", "Corporate", "Portraits"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["url", "category", "createdAt"]
+    },
+    "Event": {
+      "title": "Event",
+      "description": "A private event gallery",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "type": { "type": "string" },
+        "pin": { "type": "string" },
+        "galleryUrls": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "date", "type", "pin", "createdAt"]
+    },
+    "Film": {
+      "title": "Film",
+      "description": "A video project",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "youtubeId": { "type": "string" },
+        "thumbnail": { "type": "string" },
+        "isFeatured": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "youtubeId", "thumbnail", "createdAt"]
+    },
+    "HeroSlide": {
+      "title": "HeroSlide",
+      "description": "A slide for the homepage hero section",
+      "type": "object",
+      "properties": {
+        "url": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["url", "createdAt"]
+    },
+    "User": {
+      "title": "User",
+      "description": "A user of the application",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["admin", "user"] }
+      },
+      "required": ["email", "role"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "A client booking request",
+      "type": "object",
+      "properties": {
+        "packageId": { "type": "string" },
+        "packageName": { "type": "string" },
+        "clientName": { "type": "string" },
+        "clientWhatsapp": { "type": "string" },
+        "clientAddress": { "type": "string" },
+        "groomName": { "type": "string" },
+        "brideName": { "type": "string" },
+        "mainEventDate": { "type": "string", "format": "date" },
+        "holudDate": { "type": "string", "format": "date" },
+        "weddingDate": { "type": "string", "format": "date" },
+        "receptionDate": { "type": "string", "format": "date" },
+        "otherEventDate": { "type": "string", "format": "date" },
+        "eventLocation": { "type": "string" },
+        "photographerCount": { "type": "number" },
+        "cinematographerCount": { "type": "number" },
+        "droneDuration": { "type": "string" },
+        "instantPhotoDelivery": { "type": "boolean" },
+        "totalPrice": { "type": "number" },
+        "advancePayment": { "type": "number" },
+        "dueAmount": { "type": "number" },
+        "senderNumber": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "completed", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["packageId", "packageName", "clientName", "clientWhatsapp", "mainEventDate", "eventLocation", "totalPrice", "status", "createdAt"]
+    },
+    "TeamMember": {
+      "title": "TeamMember",
+      "description": "A member of the Chitroborno team",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "role": { "type": "string" },
+        "photo": { "type": "string" },
+        "facebook": { "type": "string" },
+        "instagram": { "type": "string" },
+        "order": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "role", "photo", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/photos/{photoId}": { "schema": "Photo", "description": "Portfolio photos" },
+    "/events/{eventId}": { "schema": "Event", "description": "Event galleries" },
+    "/films/{filmId}": { "schema": "Film", "description": "Video projects" },
+    "/hero_slides/{slideId}": { "schema": "HeroSlide", "description": "Hero section slides" },
+    "/users/{userId}": { "schema": "User", "description": "User profiles and roles" },
+    "/bookings/{bookingId}": { "schema": "Booking", "description": "Client bookings" },
+    "/team/{memberId}": { "schema": "TeamMember", "description": "Team members" }
+  }
+}

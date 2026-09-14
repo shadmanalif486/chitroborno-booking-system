@@ -1,0 +1,239 @@
+import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
+import { motion, AnimatePresence } from "framer-motion";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { websiteContent } from "../../data/content";
+import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
+import { db, handleFirestoreError, OperationType } from "../../lib/firebase";
+
+export default function Photos() {
+  const { portfolio } = websiteContent;
+  const [activeCategory, setActiveCategory] = useState("All");
+  const [photos, setPhotos] = useState<any[]>([]);
+  const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(null);
+  const [isImageLoading, setIsImageLoading] = useState(true);
+
+  useEffect(() => {
+    const unsub = onSnapshot(
+      query(collection(db, "photos"), orderBy("createdAt", "desc")),
+      (snapshot) => {
+        const docs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        setPhotos(docs.length > 0 ? docs : portfolio.images);
+      },
+      (err) => handleFirestoreError(err, OperationType.GET, "photos")
+    );
+    return () => unsub();
+  }, []);
+
+  const filteredImages = (
+    activeCategory === "All"
+      ? photos.filter((img) => ["Holud", "Wedding", "Reception", "Portraits"].includes(img.category))
+      : photos.filter((img) => img.category === activeCategory)
+  ).sort((a, b) => {
+    if (activeCategory === "All") {
+      const order: Record<string, number> = { "Wedding": 1, "Holud": 2, "Reception": 3, "Portraits": 4 };
+      const orderA = order[a.category] || 99;
+      const orderB = order[b.category] || 99;
+      if (orderA !== orderB) return orderA - orderB;
+    }
+    return 0; // Keep original createdAt desc order for same category
+  });
+
+  const handleNext = () => {
+    if (selectedImageIndex !== null) {
+      setIsImageLoading(true);
+      setSelectedImageIndex((selectedImageIndex + 1) % filteredImages.length);
+    }
+  };
+
+  const handlePrev = () => {
+    if (selectedImageIndex !== null) {
+      setIsImageLoading(true);
+      setSelectedImageIndex((selectedImageIndex - 1 + filteredImages.length) % filteredImages.length);
+    }
+  };
+
+  // Lock body scroll when lightbox is open
+  useEffect(() => {
+    if (selectedImageIndex !== null) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, [selectedImageIndex]);
+
+  return (
+    <div className="bg-black text-white min-h-screen pt-32 pb-24">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="text-center mb-16">
+          <motion.h1
+            initial={{ opacity: 0, y: 30, filter: "blur(10px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
+            className="text-5xl md:text-7xl font-black tracking-tighter mb-6"
+          >
+            <span className="text-orange-500">Photos</span>
+          </motion.h1>
+          <motion.p
+            initial={{ opacity: 0, y: 20, filter: "blur(10px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            transition={{ duration: 1, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="text-gray-400 max-w-3xl mx-auto text-lg md:text-xl leading-relaxed font-['Hind_Siliguri']"
+          >
+            Every photograph is a frozen heartbeat, a silent witness to the most profound chapters of your life. From the subtle curve of a smile to the overwhelming grandeur of a celebration, we capture the essence of your journey in its purest form. Explore our gallery and see how we turn fleeting seconds into everlasting art.
+          </motion.p>
+        </div>
+
+        {/* Filter Tabs */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, delay: 0.4, ease: [0.22, 1, 0.36, 1] }}
+          className="flex flex-wrap justify-center gap-4 mb-16"
+        >
+          {portfolio.categories.map((category) => (
+            <button
+              key={category}
+              onClick={() => setActiveCategory(category)}
+              className={`px-8 py-3 rounded-full text-base font-semibold uppercase tracking-wider transition-all duration-300 ${
+                activeCategory === category
+                  ? "bg-orange-500 text-white shadow-[0_0_15px_rgba(249,115,22,0.4)]"
+                  : "bg-zinc-900 text-gray-400 hover:bg-zinc-800 hover:text-white"
+              }`}
+            >
+              {category}
+            </button>
+          ))}
+        </motion.div>
+
+        {/* Image Grid */}
+        <div className="columns-1 sm:columns-2 lg:columns-3 gap-6">
+          <AnimatePresence mode="popLayout">
+            {filteredImages.map((image, index) => (
+              <motion.div
+                layout
+                key={image.id}
+                initial={{ opacity: 0, y: 40, scale: 0.9, filter: "blur(10px)" }}
+                whileInView={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+                viewport={{ once: true, margin: "0px 0px -50px 0px" }}
+                exit={{ opacity: 0, scale: 0.9, filter: "blur(10px)" }}
+                transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+                className="relative group overflow-hidden rounded-2xl bg-zinc-900 cursor-pointer break-inside-avoid mb-6"
+                onClick={() => {
+                  setIsImageLoading(true);
+                  setSelectedImageIndex(index);
+                }}
+              >
+                <img
+                  src={image.url}
+                  alt={image.category}
+                  className="w-full h-auto object-cover transition-transform duration-700 group-hover:scale-110"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-6">
+                  <span className="text-orange-500 text-sm font-bold uppercase tracking-widest mb-2">
+                    {image.category}
+                  </span>
+                  <h3 className="text-white text-xl font-semibold">
+                    View Project
+                  </h3>
+                </div>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+      </div>
+
+      {/* Lightbox Portal */}
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+          {selectedImageIndex !== null && filteredImages[selectedImageIndex] && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[99999] bg-black/95 backdrop-blur-xl flex items-center justify-center overflow-hidden"
+              style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
+              onClick={() => setSelectedImageIndex(null)}
+            >
+              {/* Close Button - Top Right, very prominent */}
+              <button
+                onClick={(e) => { e.stopPropagation(); setSelectedImageIndex(null); }}
+                className="absolute top-6 right-6 md:top-10 md:right-10 text-white/90 hover:text-white bg-white/10 hover:bg-white/20 p-4 rounded-full transition-all z-[100000] shadow-2xl border border-white/20 hover:scale-110 active:scale-95"
+                title="Close"
+              >
+                <X size={32} strokeWidth={2.5} />
+              </button>
+
+              {/* Navigation Buttons */}
+              <button
+                onClick={(e) => { e.stopPropagation(); handlePrev(); }}
+                className="absolute left-4 md:left-10 text-white/50 hover:text-white bg-white/5 hover:bg-white/10 p-4 rounded-full transition-all z-[100000] hidden md:block border border-white/10"
+              >
+                <ChevronLeft size={40} />
+              </button>
+              <button
+                onClick={(e) => { e.stopPropagation(); handleNext(); }}
+                className="absolute right-4 md:right-10 text-white/50 hover:text-white bg-white/5 hover:bg-white/10 p-4 rounded-full transition-all z-[100000] hidden md:block border border-white/10"
+              >
+                <ChevronRight size={40} />
+              </button>
+
+              {/* Image Container */}
+              <motion.div
+                key={selectedImageIndex}
+                initial={{ opacity: 0, scale: 0.9, x: 50 }}
+                animate={{ opacity: 1, scale: 1, x: 0 }}
+                exit={{ opacity: 0, scale: 0.9, x: -50 }}
+                transition={{ type: "spring", damping: 30, stiffness: 300 }}
+                drag="x"
+                dragConstraints={{ left: 0, right: 0 }}
+                dragElastic={0.5}
+                onDragEnd={(_, info) => {
+                  if (info.offset.x > 80) handlePrev();
+                  else if (info.offset.x < -80) handleNext();
+                }}
+                className="relative w-full h-full flex items-center justify-center cursor-grab active:cursor-grabbing p-4 md:p-20"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {isImageLoading && (
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <div className="w-12 h-12 border-4 border-orange-500/30 border-t-orange-500 rounded-full animate-spin" />
+                  </div>
+                )}
+                <img
+                  src={filteredImages[selectedImageIndex].url}
+                  alt={filteredImages[selectedImageIndex].category}
+                  onLoad={() => setIsImageLoading(false)}
+                  decoding="async"
+                  className={`max-w-full max-h-full object-contain rounded-lg shadow-[0_0_80px_rgba(0,0,0,0.8)] pointer-events-none select-none transition-opacity duration-300 ${isImageLoading ? 'opacity-0' : 'opacity-100'}`}
+                />
+                
+                {/* Info Overlay */}
+                <div className="absolute bottom-8 left-0 right-0 p-6 text-center pointer-events-none">
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="inline-block px-5 py-2.5 bg-black/60 backdrop-blur-md rounded-full border border-white/10 shadow-2xl"
+                  >
+                    <p className="text-orange-500 font-bold uppercase tracking-[0.25em] text-[10px] md:text-xs mb-1">
+                      {filteredImages[selectedImageIndex].category}
+                    </p>
+                    <p className="text-white/40 text-[9px] md:text-[10px] font-mono">
+                      {selectedImageIndex + 1} / {filteredImages.length}
+                    </p>
+                  </motion.div>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
+    </div>
+  );
+}

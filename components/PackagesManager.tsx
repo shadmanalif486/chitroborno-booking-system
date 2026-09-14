@@ -114,14 +114,14 @@ export const PackagesManager = () => {
   };
 
   const updateCategory = (catIdx: number, field: keyof PackageCategory, value: any) => {
-    const newCats = JSON.parse(JSON.stringify(categories));
+    const newCats = JSON.parse(JSON.stringify(categories || []));
     newCats[catIdx][field] = value;
     setCategories(newCats);
   };
 
   const addCategory = () => {
     const newId = `cat-${Date.now()}`;
-    const newCats = JSON.parse(JSON.stringify(categories));
+    const newCats = JSON.parse(JSON.stringify(categories || []));
     newCats.push({ id: newId, title: 'New Category', packages: [] });
     setCategories(newCats);
     setExpandedCats(prev => ({ ...prev, [newId]: true }));
@@ -132,7 +132,7 @@ export const PackagesManager = () => {
       isOpen: true,
       message: 'Are you sure you want to delete this entire category?',
       onConfirm: async () => {
-        const newCats = JSON.parse(JSON.stringify(categories));
+        const newCats = JSON.parse(JSON.stringify(categories || []));
         newCats.splice(catIdx, 1);
         setCategories(newCats);
         setConfirmDialog(null);
@@ -142,14 +142,14 @@ export const PackagesManager = () => {
   };
 
   const addSubcategory = (catIdx: number) => {
-    const newCats = JSON.parse(JSON.stringify(categories));
+    const newCats = JSON.parse(JSON.stringify(categories || []));
     if (!newCats[catIdx].subcategories) newCats[catIdx].subcategories = [];
     newCats[catIdx].subcategories.push({ id: `sub-${Date.now()}`, title: 'New Subcategory', packages: [] });
     setCategories(newCats);
   };
 
   const updateSubcategory = (catIdx: number, subIdx: number, title: string) => {
-    const newCats = JSON.parse(JSON.stringify(categories));
+    const newCats = JSON.parse(JSON.stringify(categories || []));
     newCats[catIdx].subcategories[subIdx].title = title;
     setCategories(newCats);
   };
@@ -169,7 +169,7 @@ export const PackagesManager = () => {
   };
 
   const addPackage = (catIdx: number, subIdx: number | null) => {
-    const newCats = JSON.parse(JSON.stringify(categories));
+    const newCats = JSON.parse(JSON.stringify(categories || []));
     const newPkg: PackageDetail = { id: `pkg-${Date.now()}`, name: 'New Package', price: '0/-BDT', features: ['Feature 1'] };
     
     if (subIdx !== null) {
@@ -183,7 +183,7 @@ export const PackagesManager = () => {
   };
 
   const updatePackage = (catIdx: number, subIdx: number | null, pkgIdx: number, field: keyof PackageDetail, value: any) => {
-    const newCats = JSON.parse(JSON.stringify(categories));
+    const newCats = JSON.parse(JSON.stringify(categories || []));
     if (subIdx !== null) {
       newCats[catIdx].subcategories[subIdx].packages[pkgIdx][field] = value;
     } else {
@@ -197,7 +197,7 @@ export const PackagesManager = () => {
       isOpen: true,
       message: 'Are you sure you want to delete this package?',
       onConfirm: async () => {
-        const newCats = JSON.parse(JSON.stringify(categories));
+        const newCats = JSON.parse(JSON.stringify(categories || []));
         if (subIdx !== null) {
           newCats[catIdx].subcategories[subIdx].packages.splice(pkgIdx, 1);
         } else {

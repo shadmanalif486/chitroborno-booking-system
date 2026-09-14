@@ -8,8 +8,10 @@ export enum UserRole {
   EDITOR = 'editor'
 }
 
-export const isWorker = (role: UserRole) => {
-  return [UserRole.PHOTOGRAPHER, UserRole.CINEMATOGRAPHER, UserRole.ASSISTANT, UserRole.EDITOR].includes(role);
+export const isWorker = (role: UserRole | string) => {
+  if (!role) return false;
+  const normalized = String(role).toLowerCase();
+  return ['photographer', 'cinematographer', 'assistant', 'editor', 'worker'].includes(normalized);
 };
 
 export interface User {
@@ -27,6 +29,7 @@ export interface BookingData {
   id: string;
   clientId: string;
   clientName: string;
+  clientEmail?: string;
   clientPhone: string;
   address: string;
   bookingDate: string; // The main date
@@ -37,8 +40,8 @@ export interface BookingData {
   receptionDate: string;
   otherEventDate: string;
   eventLocation: string;
-  photographerCount?: string;
-  cinematographerCount?: string;
+  photographerCount?: number;
+  cinematographerCount?: number;
   droneDuration?: string;
   totalPrice: number;
   advancePayment: number;
@@ -54,6 +57,16 @@ export interface BookingData {
   instantPhotoDelivery?: boolean; // New: Instant Photo Delivery Option
   eventPin?: string; // New: Event PIN for guest access
   packageName?: string; // Selected package name
+  isPublic?: boolean; // New: Whether to show in public gallery
+  coverPhotoUrl?: string; // New: Cover Photo for Gallery
+  needsAlbum?: boolean;
+  needsPendrive?: boolean;
+  eventType?: 'wedding' | 'corporate' | 'portrait' | 'birthday' | 'engagement' | 'others' | string;
+  companyName?: string;
+  personName?: string;
+  birthdayAge?: string;
+  shootType?: string;
+  extraDates?: { title: string, date: string }[];
 }
 
 export interface WorkerAssignment {

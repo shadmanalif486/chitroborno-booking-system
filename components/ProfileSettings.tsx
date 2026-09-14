@@ -43,7 +43,7 @@ const ProfileSettings = ({ user, onUpdateUser, onClose }: ProfileSettingsProps) 
     };
 
     return (
-        <div className="bg-white p-6 rounded-lg shadow-lg max-w-lg mx-auto animate-[fadeIn_0.3s]">
+        <div className="bg-white text-gray-900 p-6 rounded-lg shadow-lg max-w-lg mx-auto animate-[fadeIn_0.3s]">
             {onClose && (
                 <button onClick={onClose} className="mb-4 text-sm text-gray-500 hover:text-black font-bold flex items-center gap-1">
                     &larr; Back

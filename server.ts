@@ -2,21 +2,112 @@ import express from 'express';
 import cors from 'cors';
 import multer from 'multer';
 import { createServer as createViteServer } from 'vite';
-import '@tensorflow/tfjs-node'; // Use C++ backend for speed and accuracy
-import * as faceapi from '@vladmandic/face-api';
-import { Canvas, Image, ImageData, loadImage } from 'canvas';
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
+import { createClient } from '@supabase/supabase-js';
 
-// Monkey patch for face-api.js in Node
-faceapi.env.monkeyPatch({ Canvas: Canvas as any, Image: Image as any, ImageData: ImageData as any });
+// Initialize Supabase backend client
+const supabaseUrl = 'https://tkcpodlvujlukcdicwbq.supabase.co';
+const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRrY3BvZGx2dWpsdWtjZGljd2JxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA4NzQ1MzEsImV4cCI6MjA4NjQ1MDUzMX0.JfTjkfuzuAgj_Az0JfcLzu1enkseFRU8A2b0te9R3wA';
+const supabaseBackend = createClient(supabaseUrl, supabaseKey);
+
+// Dynamic imports for native modules to prevent startup hang
+let faceapi: any;
+let Canvas: any;
+let Image: any;
+let ImageData: any;
+let loadImage: any;
+
+async function initNativeModules() {
+  console.log('Action: Initializing native modules (canvas, face-api)...');
+  try {
+    // We removed tfjs-node for better compatibility, falls back to standard tfjs if needed by face-api
+    
+    const faceapiMod = await import('@vladmandic/face-api');
+    faceapi = faceapiMod;
+    
+    const canvasMod = await import('canvas');
+    Canvas = canvasMod.Canvas;
+    Image = canvasMod.Image;
+    ImageData = canvasMod.ImageData;
+    loadImage = canvasMod.loadImage;
+
+    // Monkey patch for face-api.js in Node
+    faceapi.env.monkeyPatch({ Canvas: Canvas as any, Image: Image as any, ImageData: ImageData as any });
+    console.log('Status: Native modules initialized successfully.');
+    return true;
+  } catch (err) {
+    console.error('ERROR: Failed to initialize native modules:', err);
+    return false;
+  }
+}
 
 const app = express();
 const PORT = 3000;
 
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
+
+// Backend API Routes for Supabase Auth Proxy (bypasses ISP/adblocker/iframe blocks)
+app.post('/api/auth/login', async (req, res) => {
+  const { email, password } = req.body;
+  if (!email || !password) {
+    return res.status(400).json({ error: 'ইমেইল এবং পাসওয়ার্ড দুইটিই প্রয়োজন।' });
+  }
+  
+  try {
+    const cleanEmail = String(email).trim();
+    const cleanPassword = String(password);
+    
+    console.log(`Backend proxy: Attempting login for ${cleanEmail}`);
+    const { data, error } = await supabaseBackend.auth.signInWithPassword({
+      email: cleanEmail,
+      password: cleanPassword
+    });
+    
+    if (error) {
+      console.warn(`Backend proxy: Login failed for ${cleanEmail}: ${error.message}`);
+      return res.status(error.status || 400).json({ error: error.message });
+    }
+    
+    console.log(`Backend proxy: Login successful for ${cleanEmail}`);
+    return res.json(data);
+  } catch (err: any) {
+    console.error(`Backend proxy: Unexpected login error:`, err);
+    return res.status(500).json({ error: err.message || 'সার্ভার লগইন ত্রুটি' });
+  }
+});
+
+app.post('/api/auth/signup', async (req, res) => {
+  const { email, password, options } = req.body;
+  if (!email || !password) {
+    return res.status(400).json({ error: 'ইমেইল এবং পাসওয়ার্ড দুইটিই প্রয়োজন।' });
+  }
+  
+  try {
+    const cleanEmail = String(email).trim();
+    const cleanPassword = String(password);
+    
+    console.log(`Backend proxy: Attempting signup for ${cleanEmail}`);
+    const { data, error } = await supabaseBackend.auth.signUp({
+      email: cleanEmail,
+      password: cleanPassword,
+      options
+    });
+    
+    if (error) {
+      console.warn(`Backend proxy: Signup failed for ${cleanEmail}: ${error.message}`);
+      return res.status(error.status || 400).json({ error: error.message });
+    }
+    
+    console.log(`Backend proxy: Signup successful for ${cleanEmail}`);
+    return res.json(data);
+  } catch (err: any) {
+    console.error(`Backend proxy: Unexpected signup error:`, err);
+    return res.status(500).json({ error: err.message || 'সার্ভার সাইনআপ ত্রুটি' });
+  }
+});
 
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -53,6 +144,13 @@ async function downloadModels() {
 
 async function loadModels() {
   if (modelsLoaded) return;
+  if (!faceapi) {
+    const success = await initNativeModules();
+    if (!success) {
+      console.error('Action: Skipping face model loading because base modules are missing.');
+      return;
+    }
+  }
   try {
     await downloadModels();
     console.log('Loading Face API Models from disk...');
@@ -68,14 +166,17 @@ async function loadModels() {
   }
 }
 
-// Start loading models in the background
-loadModels();
+// Heavy modules initialization deferred to app.listen
 
 // Store active scans in memory with a longer timeout for mobile users
 const activeScans = new Map<string, Float32Array>();
 
 app.post('/api/init-scan', upload.single('selfie'), async (req, res) => {
   try {
+    if (!faceapi) {
+      const success = await initNativeModules();
+      if (!success) return res.status(503).json({ error: 'Face recognition engine not available' });
+    }
     if (!modelsLoaded) await loadModels();
 
     const selfieFile = req.file;
@@ -101,49 +202,6 @@ app.post('/api/init-scan', upload.single('selfie'), async (req, res) => {
   } catch (error) {
     console.error('Init scan error:', error);
     res.status(500).json({ error: 'Server error during analysis' });
-  }
-});
-
-app.post('/api/scan-batch', async (req, res) => {
-  try {
-    const { selfieId, files } = req.body;
-    const descriptor = activeScans.get(selfieId);
-
-    if (!descriptor) return res.status(400).json({ error: 'Session expired. Please re-upload selfie.' });
-
-    const faceMatcher = new faceapi.FaceMatcher(descriptor, 0.55);
-    const matchedIds: string[] = [];
-    const errors: any[] = [];
-    let processedCount = 0;
-
-    // Sequential processing to keep CPU load stable and avoid OOM
-    for (const file of files) {
-      try {
-        const response = await fetch(file.url);
-        if (!response.ok) throw new Error(`Fetch failed: ${response.status}`);
-        
-        const buffer = Buffer.from(await response.arrayBuffer());
-        const img = await loadImage(buffer);
-
-        const detections = await faceapi.detectAllFaces(img as any, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.3 }))
-          .withFaceLandmarks()
-          .withFaceDescriptors();
-
-        processedCount++;
-        for (const d of detections) {
-          if (faceMatcher.findBestMatch(d.descriptor).label !== 'unknown') {
-            matchedIds.push(file.id);
-            break;
-          }
-        }
-      } catch (err: any) {
-        errors.push({ id: file.id, error: err.message });
-      }
-    }
-
-    res.json({ matchedIds, processedCount, errors });
-  } catch (error) {
-    res.status(500).json({ error: 'Batch scan failed' });
   }
 });
 
@@ -214,23 +272,40 @@ app.post('/api/scan-batch', async (req, res) => {
 
 // Vite middleware
 async function startServer() {
-  if (process.env.NODE_ENV !== "production") {
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: "spa",
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
-  }
+  console.log('--- STARTING SERVER ---');
+  try {
+    if (process.env.NODE_ENV !== "production") {
+      console.log('Status: Development Mode');
+      console.log('Action: Creating Vite server...');
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        appType: "spa",
+      });
+      console.log('Status: Vite server created successfully.');
+      app.use(vite.middlewares);
+    } else {
+      console.log('Status: Production Mode');
+      const distPath = path.join(process.cwd(), 'dist');
+      app.use(express.static(distPath));
+      app.get('*all', (req, res) => {
+        res.sendFile(path.join(distPath, 'index.html'));
+      });
+    }
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on http://localhost:${PORT}`);
-  });
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log(`READY: Server running on http://localhost:${PORT}`);
+      // Start heavy background initialization
+      initNativeModules().then(success => {
+        if (success) loadModels();
+      });
+    });
+  } catch (err) {
+    console.error('FATAL ERROR DURING SERVER STARTUP:', err);
+    process.exit(1);
+  }
 }
 
-startServer();
+console.log('Initializing startServer...');
+startServer().catch(err => {
+  console.error('CRITICAL: unhandled error in startServer:', err);
+});

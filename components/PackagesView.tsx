@@ -77,7 +77,7 @@ const PackagesView: React.FC<Props> = ({ onBookPackage }) => {
   };
 
   return (
-    <div className="space-y-6 animate-[fadeIn_0.3s]">
+    <div className="space-y-6 text-gray-900 animate-[fadeIn_0.3s]">
       <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
         <h2 className="text-2xl font-bold text-gray-800 mb-2">Our Packages</h2>
         <p className="text-gray-600">Explore our photography and cinematography packages. Select a package to proceed with booking.</p>
