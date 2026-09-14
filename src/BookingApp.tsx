@@ -174,38 +174,31 @@ const AuthPage = ({ onAutoLogin }: { onAutoLogin: (u: User) => void }) => {
     console.log("Supabase: Processing auth...");
     try {
       if (isLogin || isAdminLogin) {
-        // --- Standard Login via Backend Proxy ---
-        const loginResponse = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: cleanEmail, password: cleanPassword })
+        // --- Standard Login via Client Supabase ---
+        const { data, error: signInError } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password: cleanPassword
         });
-        const loginResult = await loginResponse.json();
 
-        if (!loginResponse.ok || loginResult.error) {
-            const errMessage = loginResult.error || 'Login failed';
-            console.warn("Backend proxy login error:", errMessage);
+        if (signInError) {
+            console.warn("Client login error:", signInError.message);
             
             // Auto-restore admin ONLY if it's the specific admin email
             if (cleanEmail === 'shadmanalif486@gmail.com') {
-                const signUpResponse = await fetch('/api/auth/signup', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email: cleanEmail, password: cleanPassword })
+                const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+                    email: cleanEmail,
+                    password: cleanPassword,
                 });
-                const signUpResult = await signUpResponse.json();
                 
-                if (signUpResponse.ok && !signUpResult.error && signUpResult.user) {
-                    if (signUpResult.session) {
-                        await safeSetSession({
-                            access_token: signUpResult.session.access_token,
-                            refresh_token: signUpResult.session.refresh_token
-                        });
-                    }
+                if (signUpError && !signUpError.message.includes("already registered")) {
+                    throw signUpError;
+                }
+
+                if (signUpData?.user) {
                     const adminProfile: User = {
-                        id: signUpResult.user.id,
+                        id: signUpData.user.id,
                         name: 'Shadman Alif',
-                        email: signUpResult.user.email!,
+                        email: signUpData.user.email!,
                         phone: '',
                         role: UserRole.ADMIN,
                         joinedDate: new Date().toISOString()
@@ -215,15 +208,7 @@ const AuthPage = ({ onAutoLogin }: { onAutoLogin: (u: User) => void }) => {
                     return;
                 }
             }
-            throw new Error(errMessage);
-        }
-
-        const data = loginResult;
-        if (data?.session) {
-            await safeSetSession({
-                access_token: data.session.access_token,
-                refresh_token: data.session.refresh_token
-            });
+            throw signInError;
         }
 
         if (data?.user) {
@@ -256,29 +241,12 @@ const AuthPage = ({ onAutoLogin }: { onAutoLogin: (u: User) => void }) => {
              return;
         }
       } else {
-        // --- Signup Logic via Backend Proxy ---
-        const signUpResponse = await fetch('/api/auth/signup', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            email: cleanEmail,
-            password: cleanPassword,
-            options: { data: { full_name: name, phone: phone } }
-          })
+        // --- Signup Logic via Client Supabase ---
+        const { data, error: signUpError } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password: cleanPassword,
+          options: { data: { full_name: name, phone: phone } }
         });
-        const signUpResult = await signUpResponse.json();
-        const { data, error: signUpError } = {
-          data: signUpResult,
-          error: signUpResult.error ? new Error(signUpResult.error) : null
-        };
-        if (data && !signUpError) {
-          if (data.session) {
-            await safeSetSession({
-              access_token: data.session.access_token,
-              refresh_token: data.session.refresh_token
-            });
-          }
-        }
         
         if (signUpError) {
              if (signUpError.message?.includes('already registered')) {
