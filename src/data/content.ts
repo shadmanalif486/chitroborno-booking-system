@@ -3,7 +3,7 @@ export const websiteContent = {
     title: "চিত্রবর্ণ - Chitroborno",
     subtitle: "Capturing Moments, Creating Memories",
     videoUrl: "https://www.w3schools.com/html/mov_bbb.mp4", // Placeholder video
-    appDownloadLink: "https://www.dropbox.com/scl/fi/xtyg9th5n811c14hme02w/Chitroborno.apk?rlkey=a6kb90m93vc623jse8ztisxkd&st=qqwc1rjh&dl=1",
+    appDownloadLink: "https://github.com/shadmanalif486/Chitroborno-apk/releases/download/v1.0.0/Chitroborno.apk",
   },
   features: [
     {

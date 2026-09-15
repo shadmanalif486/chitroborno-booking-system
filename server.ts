@@ -116,11 +116,11 @@ const MODELS_DIR = path.join(process.cwd(), 'models');
 
 const modelFiles = [
   'ssd_mobilenetv1_model-weights_manifest.json',
-  'ssd_mobilenetv1_model.weights.bin',
+  'ssd_mobilenetv1_model.bin',
   'face_landmark_68_model-weights_manifest.json',
-  'face_landmark_68_model.weights.bin',
+  'face_landmark_68_model.bin',
   'face_recognition_model-weights_manifest.json',
-  'face_recognition_model.weights.bin'
+  'face_recognition_model.bin'
 ];
 
 async function downloadModels() {
