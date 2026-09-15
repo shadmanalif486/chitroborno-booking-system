@@ -2978,6 +2978,195 @@ const AccountsDashboard = () => {
 
 
 
+const InvoiceCard = ({ booking: b }: { booking: BookingData }) => {
+    return (
+        <div className="bg-white rounded-xl shadow-2xl border border-gray-100 print:shadow-none print:border-none print:rounded-none h-full overflow-y-auto w-full flex flex-col font-sans">
+            {/* Invoice Header (Brand Colors) */}
+            <div className="bg-gradient-to-r from-gray-900 to-gray-800 text-white p-8 sm:p-10 rounded-t-xl print:rounded-none">
+                <div className="flex flex-col sm:flex-row justify-between items-start gap-6">
+                    <div>
+                        <h1 className="text-4xl font-black font-['Hind_Siliguri'] text-yellow-400 tracking-tight">চিত্রবর্ণ</h1>
+                        <p className="text-gray-300 text-sm font-medium tracking-widest uppercase mt-1">Chitroborno</p>
+                        <p className="text-gray-400 text-xs mt-2 max-w-xs">Premium Candid Wedding Photography & Cinematic Videography.</p>
+                    </div>
+                    <div className="text-left sm:text-right">
+                        <div className="inline-block bg-white/10 backdrop-blur-sm px-4 py-2 rounded-lg border border-white/10">
+                            <h2 className="text-2xl font-bold text-white uppercase tracking-wider mb-1">Invoice</h2>
+                            <p className="text-gray-300 font-mono text-sm">#INV-{b.id.slice(0, 8).toUpperCase()}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div className="p-8 sm:p-10 flex-1">
+                {/* Meta Information Bar */}
+                <div className="flex flex-wrap justify-between items-center bg-gray-50 p-4 rounded-lg border border-gray-200 mb-8 gap-4">
+                    <div>
+                        <p className="text-xs text-gray-500 uppercase font-bold tracking-wider mb-1">Date of Issue</p>
+                        <p className="font-semibold text-gray-800">{new Date(b.submissionDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                    </div>
+                    <div>
+                        <p className="text-xs text-gray-500 uppercase font-bold tracking-wider mb-1">Status</p>
+                        <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider ${b.status === 'confirmed' ? 'bg-green-100 text-green-700 border border-green-200' : b.status === 'completed' ? 'bg-blue-100 text-blue-700 border border-blue-200' : b.status === 'cancelled' ? 'bg-red-100 text-red-700 border border-red-200' : 'bg-yellow-100 text-yellow-700 border border-yellow-200'}`}>
+                            {b.status}
+                        </span>
+                    </div>
+                    {b.packageName && (
+                        <div>
+                            <p className="text-xs text-gray-500 uppercase font-bold tracking-wider mb-1">Package Selected</p>
+                            <p className="font-bold text-blue-700">{b.packageName}</p>
+                        </div>
+                    )}
+                </div>
+
+                {/* Billing & Event Info */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-10">
+                    {/* Billed To */}
+                    <div className="relative">
+                        <div className="absolute left-0 top-0 bottom-0 w-1 bg-yellow-400 rounded-full"></div>
+                        <div className="pl-4">
+                            <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Billed To</h4>
+                            <h3 className="text-xl font-bold text-gray-900 mb-1">{b.clientName}</h3>
+                            <p className="text-gray-600 font-medium mb-1">{b.clientPhone}</p>
+                            {b.clientEmail && <p className="text-gray-500 text-sm mb-1">{b.clientEmail}</p>}
+                            <p className="text-gray-500 text-sm">{b.address}</p>
+                        </div>
+                    </div>
+
+                    {/* Event Details */}
+                    <div className="relative">
+                        <div className="absolute left-0 top-0 bottom-0 w-1 bg-blue-500 rounded-full"></div>
+                        <div className="pl-4">
+                            <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Event Details</h4>
+                            <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                                <div className="text-gray-500">Location:</div>
+                                <div className="font-semibold text-gray-900 text-right">{b.eventLocation}</div>
+                                <div className="text-gray-500">Main Event:</div>
+                                <div className="font-semibold text-gray-900 text-right">{b.bookingDate}</div>
+                                {b.brideName && (
+                                    <>
+                                        <div className="text-gray-500">Bride:</div>
+                                        <div className="font-semibold text-gray-900 text-right">{b.brideName}</div>
+                                    </>
+                                )}
+                                {b.groomName && (
+                                    <>
+                                        <div className="text-gray-500">Groom:</div>
+                                        <div className="font-semibold text-gray-900 text-right">{b.groomName}</div>
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Additional Event Dates */}
+                {(b.holudDate || b.weddingDate || b.receptionDate || b.otherEventDate) && (
+                    <div className="mb-10">
+                        <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3 border-b border-gray-100 pb-2">Event Schedule</h4>
+                        <div className="flex flex-wrap gap-4">
+                            {b.holudDate && <div className="bg-orange-50 border border-orange-100 px-4 py-2 rounded-lg"><span className="text-xs text-orange-600 block uppercase font-bold">Holud</span><span className="font-semibold text-gray-800 text-sm">{b.holudDate}</span></div>}
+                            {b.weddingDate && <div className="bg-red-50 border border-red-100 px-4 py-2 rounded-lg"><span className="text-xs text-red-600 block uppercase font-bold">Wedding</span><span className="font-semibold text-gray-800 text-sm">{b.weddingDate}</span></div>}
+                            {b.receptionDate && <div className="bg-purple-50 border border-purple-100 px-4 py-2 rounded-lg"><span className="text-xs text-purple-600 block uppercase font-bold">Reception</span><span className="font-semibold text-gray-800 text-sm">{b.receptionDate}</span></div>}
+                            {b.otherEventDate && <div className="bg-gray-50 border border-gray-200 px-4 py-2 rounded-lg"><span className="text-xs text-gray-600 block uppercase font-bold">Other Event</span><span className="font-semibold text-gray-800 text-sm">{b.otherEventDate}</span></div>}
+                        </div>
+                    </div>
+                )}
+
+                {/* Services Table */}
+                <div className="mb-10 rounded-xl overflow-hidden border border-gray-200">
+                    <table className="w-full text-left border-collapse">
+                        <thead className="bg-gray-900 text-white">
+                            <tr>
+                                <th className="p-4 font-bold text-sm uppercase tracking-wider w-2/3">Service Description</th>
+                                <th className="p-4 font-bold text-sm uppercase tracking-wider text-right">Qty / Details</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100 bg-white">
+                            {b.photographerCount ? (
+                                <tr className="hover:bg-gray-50 transition-colors">
+                                    <td className="p-4 text-gray-800 font-medium">Senior Photographers</td>
+                                    <td className="p-4 text-right font-bold text-gray-900">{b.photographerCount}</td>
+                                </tr>
+                            ) : null}
+                            {b.cinematographerCount ? (
+                                <tr className="hover:bg-gray-50 transition-colors">
+                                    <td className="p-4 text-gray-800 font-medium">Cinematographers</td>
+                                    <td className="p-4 text-right font-bold text-gray-900">{b.cinematographerCount}</td>
+                                </tr>
+                            ) : null}
+                            {b.droneDuration ? (
+                                <tr className="hover:bg-gray-50 transition-colors">
+                                    <td className="p-4 text-gray-800 font-medium">Drone Coverage</td>
+                                    <td className="p-4 text-right font-bold text-gray-900">{b.droneDuration}</td>
+                                </tr>
+                            ) : null}
+                            {b.needsAlbum ? (
+                                <tr className="bg-blue-50/50 hover:bg-blue-50 transition-colors">
+                                    <td className="p-4 text-blue-900 font-bold flex items-center gap-2"><CheckCircle size={16} className="text-blue-500"/> Premium Printed Album</td>
+                                    <td className="p-4 text-right font-bold text-blue-700">Included</td>
+                                </tr>
+                            ) : null}
+                            {b.needsPendrive ? (
+                                <tr className="bg-purple-50/50 hover:bg-purple-50 transition-colors">
+                                    <td className="p-4 text-purple-900 font-bold flex items-center gap-2"><CheckCircle size={16} className="text-purple-500"/> Pendrive</td>
+                                    <td className="p-4 text-right font-bold text-purple-700">Included</td>
+                                </tr>
+                            ) : null}
+                        </tbody>
+                    </table>
+                </div>
+
+                {/* Financials */}
+                <div className="flex flex-col md:flex-row justify-between items-end gap-8 border-t border-gray-200 pt-8">
+                    <div className="w-full md:w-1/2">
+                        {b.paymentMethodNumber && (
+                            <div className="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                                <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-1">Payment Method</h4>
+                                <p className="font-semibold text-gray-800">{b.paymentMethodNumber}</p>
+                            </div>
+                        )}
+                    </div>
+                    
+                    <div className="w-full md:w-1/2 lg:w-1/3 bg-gray-900 text-white rounded-xl p-6 shadow-lg">
+                        <div className="space-y-3">
+                            <div className="flex justify-between items-center text-gray-300">
+                                <span>Total Amount</span>
+                                <span className="font-semibold text-lg">৳ {b.totalPrice?.toLocaleString()}</span>
+                            </div>
+                            <div className="flex justify-between items-center text-green-400">
+                                <span>Advance Paid</span>
+                                <span className="font-semibold text-lg">- ৳ {b.advancePayment?.toLocaleString()}</span>
+                            </div>
+                            <div className="border-t border-gray-700 pt-4 mt-2 flex justify-between items-center">
+                                <span className="font-bold uppercase tracking-wider text-sm">Due Amount</span>
+                                <span className="text-3xl font-black text-yellow-400">৳ {b.dueAmount?.toLocaleString()}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* Footer */}
+            <div className="bg-gray-100 p-6 text-center border-t border-gray-200 rounded-b-xl print:rounded-none">
+                <p className="font-bold text-gray-800 mb-1">Thank you for choosing Chitroborno!</p>
+                <p className="text-sm text-gray-500 mb-4">We look forward to capturing your beautiful moments.</p>
+                <div className="flex justify-center items-center gap-6 text-xs text-gray-400 font-medium uppercase tracking-widest">
+                    <span>📞 01779491166</span>
+                    <span>•</span>
+                    <span>🌐 fb.com/chitroborno</span>
+                </div>
+            </div>
+            
+            <div className="m-6 text-center print:hidden">
+                <button onClick={() => window.print()} className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-8 py-3 rounded-full shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all flex items-center gap-2 mx-auto font-bold tracking-wide">
+                    <FileText size={18}/> Download / Print Invoice
+                </button>
+            </div>
+        </div>
+    );
+};
+
 const ClientDashboard = ({ user, currentView, onChangeView, onUpdateUser }: any) => {
     const [bookings, setBookings] = useState<BookingData[]>([]);
     const [otherEvents, setOtherEvents] = useState<BookingData[]>([]);
@@ -3221,11 +3410,17 @@ const ClientDashboard = ({ user, currentView, onChangeView, onUpdateUser }: any)
                     </div>
                 )}
                 {selectedBooking && (
-                    <BookingDetailsModal 
-                        booking={selectedBooking} 
-                        onClose={() => setSelectedBooking(null)} 
-                        readOnly={true}
-                    />
+                    <div className="fixed inset-0 bg-black/50 z-50 flex justify-center items-center p-4 overflow-y-auto print:p-0 print:bg-white animate-[fadeIn_0.2s]">
+                        <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full my-8 relative print:m-0 print:shadow-none print:w-full h-full max-h-[90vh]">
+                            <button 
+                                onClick={() => setSelectedBooking(null)} 
+                                className="absolute top-4 right-4 bg-gray-200 hover:bg-gray-300 rounded-full p-2 print:hidden z-10 transition-colors"
+                            >
+                                <X size={20}/>
+                            </button>
+                            <InvoiceCard booking={selectedBooking} />
+                        </div>
+                    </div>
                 )}
             </div>
         );
@@ -3241,115 +3436,8 @@ const ClientDashboard = ({ user, currentView, onChangeView, onUpdateUser }: any)
                     </div>
                 ) : (
                     bookings.map(b => (
-                        <div key={b.id} className="bg-white p-8 rounded-lg shadow-lg border border-gray-200 print:shadow-none print:border-none mb-8">
-                            {/* Invoice Header */}
-                            <div className="flex justify-between items-start border-b pb-6 mb-6">
-                                <div>
-                                    <h1 className="text-3xl font-bold font-['Hind_Siliguri'] text-gray-900">চিত্রবর্ণ - Chitroborno</h1>
-                                    <p className="text-gray-500 text-sm mt-1">Capture Your Moments</p>
-                                    <div className="mt-4 text-sm text-gray-600">
-                                        <p><strong>Invoice #:</strong> INV-{b.id.slice(0, 8).toUpperCase()}</p>
-                                        <p><strong>Date:</strong> {new Date(b.submissionDate).toLocaleDateString()}</p>
-                                        <p><strong>Status:</strong> <span className="uppercase font-bold">{b.status}</span></p>
-                                    </div>
-                                </div>
-                                <div className="text-right">
-                                    <h3 className="text-xl font-bold text-gray-800">Invoice To:</h3>
-                                    <p className="text-gray-600 font-bold text-lg">{b.clientName}</p>
-                                    <p className="text-gray-500">{b.clientPhone}</p>
-                                    <p className="text-gray-500 max-w-xs ml-auto">{b.address}</p>
-                                </div>
-                            </div>
-
-                            {/* Event Details Grid */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
-                                <div>
-                                    <h4 className="font-bold text-gray-700 border-b pb-2 mb-3 uppercase text-xs tracking-wider">Event Schedule</h4>
-                                    <div className="space-y-2 text-sm">
-                                        <div className="flex justify-between"><span>Main Event:</span> <span className="font-medium">{b.bookingDate}</span></div>
-                                        {b.holudDate && <div className="flex justify-between"><span>Holud:</span> <span className="font-medium">{b.holudDate}</span></div>}
-                                        {b.weddingDate && <div className="flex justify-between"><span>Wedding:</span> <span className="font-medium">{b.weddingDate}</span></div>}
-                                        {b.receptionDate && <div className="flex justify-between"><span>Reception:</span> <span className="font-medium">{b.receptionDate}</span></div>}
-                                        {b.otherEventDate && <div className="flex justify-between"><span>Other:</span> <span className="font-medium">{b.otherEventDate}</span></div>}
-                                    </div>
-                                </div>
-                                <div>
-                                    <h4 className="font-bold text-gray-700 border-b pb-2 mb-3 uppercase text-xs tracking-wider">Event Details</h4>
-                                    <div className="space-y-2 text-sm">
-                                        <div className="flex justify-between"><span>Location:</span> <span className="font-medium text-right">{b.eventLocation}</span></div>
-                                        {b.packageName && <div className="flex justify-between"><span>Package:</span> <span className="font-medium text-blue-700">{b.packageName}</span></div>}
-                                        <div className="flex justify-between"><span>Groom:</span> <span className="font-medium">{b.groomName || '-'}</span></div>
-                                        <div className="flex justify-between"><span>Bride:</span> <span className="font-medium">{b.brideName || '-'}</span></div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Services Table */}
-                            <div className="mb-8">
-                                <h4 className="font-bold text-gray-700 border-b pb-2 mb-3 uppercase text-xs tracking-wider">Services Booked</h4>
-                                <table className="w-full text-sm text-left">
-                                    <thead className="bg-gray-50 text-gray-600 font-bold uppercase text-xs">
-                                        <tr>
-                                            <th className="p-3">Service</th>
-                                            <th className="p-3 text-right">Quantity / Duration</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y">
-                                        {b.photographerCount && (
-                                            <tr>
-                                                <td className="p-3">Senior Photographers</td>
-                                                <td className="p-3 text-right">{b.photographerCount}</td>
-                                            </tr>
-                                        )}
-                                        {b.cinematographerCount && (
-                                            <tr>
-                                                <td className="p-3">Cinematographers</td>
-                                                <td className="p-3 text-right">{b.cinematographerCount}</td>
-                                            </tr>
-                                        )}
-                                        {b.droneDuration && (
-                                            <tr>
-                                                <td className="p-3">Drone Coverage</td>
-                                                <td className="p-3 text-right">{b.droneDuration}</td>
-                                            </tr>
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
-
-                            {/* Payment Summary */}
-                            <div className="bg-gray-50 p-6 rounded-lg border border-gray-100">
-                                <h4 className="font-bold text-gray-800 mb-4 text-lg">Payment Summary</h4>
-                                <div className="space-y-3">
-                                    <div className="flex justify-between text-gray-600">
-                                        <span>Total Amount</span>
-                                        <span className="font-bold text-gray-900">৳{b.totalPrice}</span>
-                                    </div>
-                                    <div className="flex justify-between text-green-600">
-                                        <span>Advance Paid</span>
-                                        <span className="font-bold">- ৳{b.advancePayment}</span>
-                                    </div>
-                                    <div className="border-t border-gray-300 pt-3 flex justify-between text-xl font-bold">
-                                        <span>Due Amount</span>
-                                        <span className="text-red-600">৳{b.dueAmount}</span>
-                                    </div>
-                                </div>
-                                <div className="mt-4 text-xs text-gray-500 text-right">
-                                    <p>Payment Method: {b.paymentMethodNumber}</p>
-                                </div>
-                            </div>
-
-                            {/* Footer */}
-                            <div className="mt-8 text-center text-gray-500 text-xs border-t pt-4">
-                                <p>Thank you for choosing Chitroborno. We look forward to capturing your special moments.</p>
-                                <p className="mt-1">Contact: 01779491166 | Facebook: fb.com/chitroborno</p>
-                            </div>
-                            
-                            <div className="mt-6 text-center print:hidden">
-                                <button onClick={() => window.print()} className="bg-gray-800 text-white px-6 py-2 rounded shadow hover:bg-gray-700 transition flex items-center gap-2 mx-auto">
-                                    <FileText size={16}/> Print Invoice
-                                </button>
-                            </div>
+                        <div key={b.id} className="mb-8 h-full max-h-[80vh]">
+                            <InvoiceCard booking={b} />
                         </div>
                     ))
                 )}
@@ -4459,6 +4547,25 @@ const AdminDashboard = ({ view, user, onUpdateUser }: { view: string, user: User
     setSelectedBooking(null);
   }, [view]);
 
+  const handleToggleExtra = async (e: React.MouseEvent, b: BookingData, field: 'needsAlbum' | 'needsPendrive') => {
+      e.stopPropagation();
+      const updated = { ...b, [field]: !b[field] };
+      
+      // Optimistic UI update for list
+      setBookings(prev => prev.map(bk => bk.id === b.id ? updated : bk));
+      // Also update selectedBooking if it's currently open
+      setSelectedBooking(prev => prev?.id === b.id ? updated : prev);
+      
+      try {
+          await StorageService.updateBooking(updated);
+      } catch (err) {
+          console.error("Failed to update extra:", err);
+          setBookings(prev => prev.map(bk => bk.id === b.id ? b : bk));
+          setSelectedBooking(prev => prev?.id === b.id ? b : prev);
+          alert("Failed to update extra option.");
+      }
+  };
+
   useEffect(() => {
     console.log("AdminDashboard: selectedBooking changed to:", selectedBooking);
   }, [selectedBooking]);
@@ -4624,7 +4731,7 @@ const AdminDashboard = ({ view, user, onUpdateUser }: { view: string, user: User
                               console.log("AdminDashboard: Booking list item clicked:", b);
                               setSelectedBooking(b);
                           }} className="bg-white p-4 rounded shadow cursor-pointer hover:bg-gray-50 transition border-l-4 border-transparent hover:border-yellow-400">
-                              <div className="flex justify-between">
+                              <div className="flex justify-between items-start">
                                   <div className="flex flex-col">
                                       <div className="flex items-center gap-2">
                                           <span className="font-bold text-lg">{b.clientName}</span>
@@ -4637,11 +4744,28 @@ const AdminDashboard = ({ view, user, onUpdateUser }: { view: string, user: User
                                               <Heart size={12} /> {b.brideName} & {b.groomName}
                                           </span>
                                       )}
+                                      <p className="text-sm text-gray-500 mt-2">{getBookingEventDateDisplay(b)} • {b.eventLocation}</p>
+                                      {b.packageName && <p className="text-xs text-blue-600 font-semibold mt-1">{b.packageName}</p>}
                                   </div>
-                                  <span className={`text-xs px-2 py-1 rounded font-bold uppercase h-fit ${b.status === 'confirmed' ? 'bg-green-100 text-green-700' : b.status === 'completed' ? 'bg-blue-100 text-blue-700' : b.status === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>{b.status}</span>
+                                  <div className="flex flex-col items-end gap-2">
+                                      <span className={`text-xs px-2 py-1 rounded font-bold uppercase h-fit ${b.status === 'confirmed' ? 'bg-green-100 text-green-700' : b.status === 'completed' ? 'bg-blue-100 text-blue-700' : b.status === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>{b.status}</span>
+                                      
+                                      <div className="flex flex-col items-end gap-1.5 mt-1">
+                                          <button 
+                                              onClick={(e) => handleToggleExtra(e, b, 'needsAlbum')} 
+                                              className={`text-[10px] px-3 py-1 rounded-full font-bold shadow-sm transition-all border ${b.needsAlbum ? 'bg-blue-500 text-white border-blue-600' : 'bg-white text-gray-400 border-gray-200 hover:bg-gray-50'}`}
+                                          >
+                                              {b.needsAlbum ? '✅ Album' : '+ Add Album'}
+                                          </button>
+                                          <button 
+                                              onClick={(e) => handleToggleExtra(e, b, 'needsPendrive')} 
+                                              className={`text-[10px] px-3 py-1 rounded-full font-bold shadow-sm transition-all border ${b.needsPendrive ? 'bg-purple-500 text-white border-purple-600' : 'bg-white text-gray-400 border-gray-200 hover:bg-gray-50'}`}
+                                          >
+                                              {b.needsPendrive ? '✅ Pendrive' : '+ Add Pendrive'}
+                                          </button>
+                                      </div>
+                                  </div>
                               </div>
-                              <p className="text-sm text-gray-500 mt-2">{getBookingEventDateDisplay(b)} • {b.eventLocation}</p>
-                              {b.packageName && <p className="text-xs text-blue-600 font-semibold mt-1">{b.packageName}</p>}
                           </div>
                       ))}
                       {bookings.filter(b => bookingFilter === 'all' || b.status === bookingFilter).length === 0 && (
