@@ -101,7 +101,7 @@ function App() {
       {!isBookingPage && <CustomCursor />}
       <div className="min-h-screen bg-black text-white font-sans selection:bg-orange-500 selection:text-white flex flex-col overflow-x-hidden">
         {!isBookingPage && <Navbar />}
-        <main className={`flex-grow ${isBookingPage ? '' : 'pt-20 md:pt-24'}`}>
+        <main className="flex-grow">
           <AnimatedRoutes />
         </main>
         {!isBookingPage && <Footer />}
