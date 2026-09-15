@@ -45,6 +45,7 @@ export interface BookingData {
   droneDuration?: string;
   totalPrice: number;
   advancePayment: number;
+  paidAmount?: number;
   paymentMethodNumber: string; // The number they sent money from
   dueAmount: number;
   status: 'pending' | 'confirmed' | 'completed' | 'cancelled';

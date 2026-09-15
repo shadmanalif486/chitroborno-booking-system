@@ -217,6 +217,7 @@ export default function Booking() {
         packageName: formData.packageName,
         totalPrice,
         advancePayment: parseFloat(formData.advancePayment) || 0,
+        paidAmount: 0,
         dueAmount,
         paymentMethodNumber: formData.senderNumber,
         status: "pending",

@@ -839,6 +839,7 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
     setNeedsPendrive(!!booking.needsPendrive);
     setTotalPrice(booking.totalPrice === 0 ? '' : booking.totalPrice);
     setAdvancePayment(booking.advancePayment === 0 ? '' : booking.advancePayment);
+    setPaidAmount(booking.paidAmount === undefined ? '' : booking.paidAmount);
   }, [booking]);
 
   // Helper to transform Google Drive link to direct display link
@@ -856,7 +857,8 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
   // Payment State
   const [totalPrice, setTotalPrice] = useState<number | string>(booking.totalPrice === 0 ? '' : booking.totalPrice);
   const [advancePayment, setAdvancePayment] = useState<number | string>(booking.advancePayment === 0 ? '' : booking.advancePayment);
-  const dueAmount = Math.max(0, (Number(totalPrice) || 0) - (Number(advancePayment) || 0));
+  const [paidAmount, setPaidAmount] = useState<number | string>(booking.paidAmount === undefined ? '' : booking.paidAmount);
+  const dueAmount = Math.max(0, (Number(totalPrice) || 0) - (Number(advancePayment) || 0) - (Number(paidAmount) || 0));
 
   const [updateMsg, setUpdateMsg] = useState<{type: 'success'|'error', text: string} | null>(null);
   const [loading, setLoading] = useState(false);
@@ -1000,6 +1002,7 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
       status,
       totalPrice: Number(totalPrice) || 0,
       advancePayment: Number(advancePayment) || 0,
+      paidAmount: Number(paidAmount) || 0,
       dueAmount,
       eventPin,
       brideName,
@@ -1381,6 +1384,17 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
                                           value={advancePayment} 
                                           onChange={e => setAdvancePayment(e.target.value)}
                                           className="border border-gray-300 p-1 rounded w-32 text-right font-bold text-green-600 focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none"
+                                      />
+                                  )}
+                              </div>
+                              <div className="flex justify-between items-center">
+                                  <span className="text-sm font-bold text-blue-600">Paid:</span>
+                                  {readOnly ? <span className="font-bold text-blue-600">৳{Number(paidAmount || 0).toLocaleString()}</span> : (
+                                      <input 
+                                          type="number" 
+                                          value={paidAmount} 
+                                          onChange={e => setPaidAmount(e.target.value)}
+                                          className="border border-gray-300 p-1 rounded w-32 text-right font-bold text-blue-600 focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none"
                                       />
                                   )}
                               </div>
@@ -3138,6 +3152,12 @@ const InvoiceCard = ({ booking: b }: { booking: BookingData }) => {
                                 <span>Advance Paid</span>
                                 <span className="font-semibold text-lg">- ৳ {b.advancePayment?.toLocaleString()}</span>
                             </div>
+                            {(b.paidAmount || 0) > 0 && (
+                                <div className="flex justify-between items-center text-blue-400">
+                                    <span>Other Paid</span>
+                                    <span className="font-semibold text-lg">- ৳ {b.paidAmount?.toLocaleString()}</span>
+                                </div>
+                            )}
                             <div className="border-t border-gray-700 pt-4 mt-2 flex justify-between items-center">
                                 <span className="font-bold uppercase tracking-wider text-sm">Due Amount</span>
                                 <span className="text-3xl font-black text-yellow-400">৳ {b.dueAmount?.toLocaleString()}</span>
