@@ -8,12 +8,7 @@ import { TeamMember } from "../../types";
 import { collection, onSnapshot, query, orderBy, limit } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "../../lib/firebase";
 
-const slideImages = [
-  "https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&q=80&w=2000",
-  "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&q=80&w=2000",
-  "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&q=80&w=2000",
-  "https://images.unsplash.com/photo-1515934751635-c81c6bc9a2d8?auto=format&fit=crop&q=80&w=2000"
-];
+const slideImages: string[] = [];
 
 export default function Home() {
   const { hero, testimonials, about } = websiteContent;
@@ -46,7 +41,7 @@ export default function Home() {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % slides.length);
+      setCurrentSlide((prev) => slides.length > 0 ? (prev + 1) % slides.length : 0);
     }, 5000);
     return () => clearInterval(timer);
   }, [slides.length]);
@@ -163,16 +158,18 @@ export default function Home() {
       <section className="relative h-screen flex items-center justify-center overflow-hidden">
         <div className="absolute inset-0 z-0 bg-black">
           <AnimatePresence mode="wait">
-            <motion.img
-              key={currentSlide}
-              initial={{ opacity: 0, scale: 1.05 }}
-              animate={{ opacity: 0.8, scale: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 1.5, ease: "easeInOut" }}
-              src={slides[currentSlide]}
-              alt="Hero Background"
-              className="absolute inset-0 w-full h-full object-cover"
-            />
+            {slides.length > 0 && (
+              <motion.img
+                key={currentSlide}
+                initial={{ opacity: 0, scale: 1.05 }}
+                animate={{ opacity: 0.8, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 1.5, ease: "easeInOut" }}
+                src={slides[currentSlide]}
+                alt="Hero Background"
+                className="absolute inset-0 w-full h-full object-cover"
+              />
+            )}
           </AnimatePresence>
           <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/30 to-black z-10" />
         </div>
