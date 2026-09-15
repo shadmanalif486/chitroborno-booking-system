@@ -333,21 +333,50 @@ export default function Home() {
               </Link>
             </div>
 
-            {/* Right side masonry grid */}
+            {/* Right side bento grid */}
             <div className="lg:w-2/3 w-full">
-              <div className="grid grid-cols-3 gap-2 md:gap-4">
+              <div className="grid grid-cols-2 lg:grid-cols-12 grid-rows-2 gap-3 md:gap-4 h-[450px] lg:h-[600px] w-full">
                 {photos.length > 0 && (
                   <>
-                    {/* Large image */}
-                    <div className="col-span-1 row-span-2 h-full">
-                      <img src={photos[0].url} alt={photos[0].category} loading="lazy" decoding="async" className="w-full h-full object-cover" />
-                    </div>
-                    {/* Smaller images */}
-                    {photos.slice(1, 5).map((photo, idx) => (
-                      <div key={photo.id || idx} className="col-span-1 aspect-square">
-                        <img src={photo.url} alt={photo.category} loading="lazy" decoding="async" className="w-full h-full object-cover" />
+                    {/* Large Image (Main Feature) */}
+                    {photos[0] && (
+                      <div className="col-span-2 lg:col-span-6 row-span-1 lg:row-span-2 overflow-hidden rounded-2xl group relative shadow-xl">
+                        <img src={photos[0].url} alt={photos[0].category} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
                       </div>
-                    ))}
+                    )}
+                    
+                    {/* Small Image 1 (Hidden on mobile) */}
+                    {photos[1] && (
+                      <div className="hidden lg:block lg:col-span-3 row-span-1 overflow-hidden rounded-2xl group relative shadow-xl">
+                        <img src={photos[1].url} alt={photos[1].category} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                      </div>
+                    )}
+
+                    {/* Small Image 2 (Visible on mobile) */}
+                    {photos[2] && (
+                      <div className="col-span-1 lg:col-span-3 row-span-1 overflow-hidden rounded-2xl group relative shadow-xl">
+                        <img src={photos[2].url} alt={photos[2].category} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                      </div>
+                    )}
+
+                    {/* Small Image 3 (Visible on mobile) */}
+                    {photos[3] && (
+                      <div className="col-span-1 lg:col-span-3 row-span-1 overflow-hidden rounded-2xl group relative shadow-xl">
+                        <img src={photos[3].url} alt={photos[3].category} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                      </div>
+                    )}
+
+                    {/* Small Image 4 (Hidden on mobile) */}
+                    {photos[4] && (
+                      <div className="hidden lg:block lg:col-span-3 row-span-1 overflow-hidden rounded-2xl group relative shadow-xl">
+                        <img src={photos[4].url} alt={photos[4].category} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                      </div>
+                    )}
                   </>
                 )}
               </div>
@@ -510,7 +539,7 @@ export default function Home() {
                     alt={member.name}
                     loading="lazy"
                     decoding="async"
-                    className="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500"
+                    className="w-full h-full object-cover transition-all duration-500"
                   />
                 </div>
                 <h3 className="text-2xl font-bold mb-2 text-white">{member.name}</h3>
