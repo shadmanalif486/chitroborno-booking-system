@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "react-router-dom";
-import { Download, ScanFace, Play, Calendar, X } from "lucide-react";
+import { Download, ScanFace, Play, Calendar, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { websiteContent } from "../../data/content";
 import { TeamMember } from "../../types";
 import { collection, onSnapshot, query, orderBy, limit } from "firebase/firestore";
@@ -21,6 +21,14 @@ export default function Home() {
   const [photos, setPhotos] = useState<any[]>([]);
   const [activeVideo, setActiveVideo] = useState<string | null>(null);
   const [events, setEvents] = useState<any[]>([]);
+  const sliderRef = useRef<HTMLDivElement>(null);
+
+  const scrollSlider = (direction: 'left' | 'right') => {
+    if (sliderRef.current) {
+      const scrollAmount = window.innerWidth > 768 ? 500 : 300;
+      sliderRef.current.scrollBy({ left: direction === 'left' ? -scrollAmount : scrollAmount, behavior: 'smooth' });
+    }
+  };
 
   useEffect(() => {
     if (activeVideo) {
@@ -333,47 +341,47 @@ export default function Home() {
               </Link>
             </div>
 
-            {/* Right side bento grid */}
+            {/* Right side masonry grid */}
             <div className="lg:w-2/3 w-full">
-              <div className="grid grid-cols-2 lg:grid-cols-12 grid-rows-2 gap-3 md:gap-4 h-[450px] lg:h-[600px] w-full">
+              <div className="columns-2 md:columns-3 gap-2 md:gap-4 w-full">
                 {photos.length > 0 && (
                   <>
-                    {/* Large Image (Main Feature) */}
+                    {/* Main Feature */}
                     {photos[0] && (
-                      <div className="col-span-2 lg:col-span-6 row-span-1 lg:row-span-2 overflow-hidden rounded-2xl group relative shadow-xl">
-                        <img src={photos[0].url} alt={photos[0].category} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110" />
+                      <div className="break-inside-avoid overflow-hidden rounded-xl md:rounded-2xl group relative shadow-xl mb-2 md:mb-4">
+                        <img src={photos[0].url} alt={photos[0].category} loading="lazy" decoding="async" className="w-full h-auto object-contain transition-transform duration-1000 group-hover:scale-110" />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
                       </div>
                     )}
                     
-                    {/* Small Image 1 (Hidden on mobile) */}
+                    {/* Image 1 */}
                     {photos[1] && (
-                      <div className="hidden lg:block lg:col-span-3 row-span-1 overflow-hidden rounded-2xl group relative shadow-xl">
-                        <img src={photos[1].url} alt={photos[1].category} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110" />
+                      <div className="break-inside-avoid overflow-hidden rounded-xl md:rounded-2xl group relative shadow-xl mb-2 md:mb-4">
+                        <img src={photos[1].url} alt={photos[1].category} loading="lazy" decoding="async" className="w-full h-auto object-contain transition-transform duration-1000 group-hover:scale-110" />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
                       </div>
                     )}
 
-                    {/* Small Image 2 (Visible on mobile) */}
+                    {/* Image 2 */}
                     {photos[2] && (
-                      <div className="col-span-1 lg:col-span-3 row-span-1 overflow-hidden rounded-2xl group relative shadow-xl">
-                        <img src={photos[2].url} alt={photos[2].category} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110" />
+                      <div className="break-inside-avoid overflow-hidden rounded-xl md:rounded-2xl group relative shadow-xl mb-2 md:mb-4">
+                        <img src={photos[2].url} alt={photos[2].category} loading="lazy" decoding="async" className="w-full h-auto object-contain transition-transform duration-1000 group-hover:scale-110" />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
                       </div>
                     )}
 
-                    {/* Small Image 3 (Visible on mobile) */}
+                    {/* Image 3 */}
                     {photos[3] && (
-                      <div className="col-span-1 lg:col-span-3 row-span-1 overflow-hidden rounded-2xl group relative shadow-xl">
-                        <img src={photos[3].url} alt={photos[3].category} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110" />
+                      <div className="break-inside-avoid overflow-hidden rounded-xl md:rounded-2xl group relative shadow-xl hidden md:block mb-2 md:mb-4">
+                        <img src={photos[3].url} alt={photos[3].category} loading="lazy" decoding="async" className="w-full h-auto object-contain transition-transform duration-1000 group-hover:scale-110" />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
                       </div>
                     )}
 
-                    {/* Small Image 4 (Hidden on mobile) */}
+                    {/* Image 4 */}
                     {photos[4] && (
-                      <div className="hidden lg:block lg:col-span-3 row-span-1 overflow-hidden rounded-2xl group relative shadow-xl">
-                        <img src={photos[4].url} alt={photos[4].category} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110" />
+                      <div className="break-inside-avoid overflow-hidden rounded-xl md:rounded-2xl group relative shadow-xl hidden md:block mb-2 md:mb-4">
+                        <img src={photos[4].url} alt={photos[4].category} loading="lazy" decoding="async" className="w-full h-auto object-contain transition-transform duration-1000 group-hover:scale-110" />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
                       </div>
                     )}
@@ -387,7 +395,7 @@ export default function Home() {
 
       {/* Featured Films Section */}
       <section className="py-20 bg-black">
-        <div className="max-w-6xl mx-auto px-4">
+        <div className="max-w-6xl mx-auto px-4 relative">
           <div className="flex items-center justify-center gap-6 mb-16">
             <div className="h-px bg-white/20 flex-1 max-w-[150px]" />
             <h2 className="text-3xl md:text-4xl font-bold text-white tracking-wide">
@@ -396,18 +404,35 @@ export default function Home() {
             <div className="h-px bg-white/20 flex-1 max-w-[150px]" />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {films.map((film, index) => (
-              <motion.div
-                key={film.id || index}
-                initial={{ opacity: 0, scale: 0.95 }}
-                whileInView={{ opacity: 1, scale: 1 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.2 }}
-                className="group relative cursor-pointer"
-                onClick={() => setActiveVideo(film.youtubeId)}
-              >
-                <div className="aspect-video overflow-hidden rounded-2xl">
+          <div className="relative group/slider">
+            <button 
+              onClick={() => scrollSlider('left')}
+              className="absolute left-2 top-1/2 -translate-y-1/2 z-10 bg-black/60 hover:bg-black/90 text-white p-2 md:p-3 rounded-full backdrop-blur-sm border border-white/20 opacity-0 group-hover/slider:opacity-100 transition-opacity duration-300"
+            >
+              <ChevronLeft className="w-6 h-6 md:w-8 md:h-8" />
+            </button>
+            <button 
+              onClick={() => scrollSlider('right')}
+              className="absolute right-2 top-1/2 -translate-y-1/2 z-10 bg-black/60 hover:bg-black/90 text-white p-2 md:p-3 rounded-full backdrop-blur-sm border border-white/20 opacity-0 group-hover/slider:opacity-100 transition-opacity duration-300"
+            >
+              <ChevronRight className="w-6 h-6 md:w-8 md:h-8" />
+            </button>
+
+            <div 
+              ref={sliderRef}
+              className="flex overflow-x-auto snap-x snap-mandatory gap-4 md:gap-6 pb-8 hide-scrollbar scroll-smooth"
+            >
+              {films.map((film, index) => (
+                <motion.div
+                  key={film.id || index}
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  whileInView={{ opacity: 1, scale: 1 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: index * 0.2 }}
+                  className="group relative cursor-pointer w-[85vw] md:w-[60vw] lg:w-[40vw] max-w-[500px] snap-start shrink-0"
+                  onClick={() => setActiveVideo(film.youtubeId)}
+                >
+                  <div className="aspect-video overflow-hidden rounded-xl md:rounded-2xl shadow-xl">
                   <img
                     src={film.thumbnail}
                     alt={film.title}
@@ -424,6 +449,7 @@ export default function Home() {
               </motion.div>
             ))}
           </div>
+          </div>
           
           <div className="mt-8 text-center">
             <Link
@@ -437,19 +463,28 @@ export default function Home() {
       </section>
 
       {/* Find My Photos Section (Replacing Featured Albums) */}
-      <section className="py-20 bg-black">
-        <div className="max-w-6xl mx-auto px-4">
-          <div className="flex items-center justify-center gap-6 mb-16">
+      <section className="py-20 bg-black overflow-hidden">
+        <div className="max-w-6xl mx-auto px-4 mb-12">
+          <div className="flex items-center justify-center gap-6">
             <div className="h-px bg-white/20 flex-1 max-w-[150px]" />
             <h2 className="text-3xl md:text-4xl font-bold text-white tracking-wide">
               Find My Photos
             </h2>
             <div className="h-px bg-white/20 flex-1 max-w-[150px]" />
           </div>
+        </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {events.map((event, index) => (
-              <div key={event.id || index} className="bg-zinc-900/80 rounded-2xl p-8 border border-white/5 group hover:border-orange-500/30 transition-all duration-500">
+        <div className="relative flex overflow-hidden group">
+          <div className="absolute top-0 bottom-0 left-0 w-16 md:w-32 bg-gradient-to-r from-black to-transparent z-10 pointer-events-none" />
+          <div className="absolute top-0 bottom-0 right-0 w-16 md:w-32 bg-gradient-to-l from-black to-transparent z-10 pointer-events-none" />
+
+          <motion.div
+            className="flex gap-6 w-max px-3"
+            animate={{ x: ["0%", "-50%"] }}
+            transition={{ ease: "linear", duration: Math.max(events.length * 20, 60), repeat: Infinity }}
+          >
+            {[...events, ...events, ...events, ...events].map((event, index) => (
+              <div key={event.id ? `${event.id}-${index}` : index} className="w-[300px] md:w-[400px] shrink-0 bg-zinc-900/80 rounded-2xl p-6 md:p-8 border border-white/5 hover:border-orange-500/30 transition-all duration-500">
                 <div className="w-12 h-12 rounded-full bg-orange-500/10 flex items-center justify-center mb-6 group-hover:bg-orange-500/20 transition-colors">
                   <ScanFace className="w-6 h-6 text-orange-500" />
                 </div>
@@ -469,14 +504,23 @@ export default function Home() {
                       placeholder="EVENT PIN" 
                       className="flex-1 bg-black border border-white/10 rounded-lg px-4 py-3 text-base text-white focus:outline-none focus:border-orange-500"
                     />
-                    <button className="bg-orange-500 hover:bg-orange-600 text-white p-3 rounded-lg transition-colors">
+                    <button className="bg-orange-500 hover:bg-orange-600 text-white p-3 rounded-lg transition-colors shrink-0">
                       <Download className="w-6 h-6" />
                     </button>
                   </div>
                 </div>
               </div>
             ))}
-          </div>
+          </motion.div>
+        </div>
+
+        <div className="mt-12 text-center relative z-20">
+          <Link
+            to="/find-my-photos"
+            className="inline-block border-2 border-white px-8 py-2 text-sm font-bold hover:bg-white hover:text-black transition-colors duration-300"
+          >
+            View More
+          </Link>
         </div>
       </section>
 

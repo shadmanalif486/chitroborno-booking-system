@@ -1,5 +1,13 @@
 {
 	"appId": "com.chitroborno.app",
 	"appName": "Chitroborno",
-	"webDir": "dist"
+	"webDir": "dist",
+	"plugins": {
+		"CapacitorHttp": {
+			"enabled": false
+		},
+		"CapacitorCookies": {
+			"enabled": false
+		}
+	}
 }

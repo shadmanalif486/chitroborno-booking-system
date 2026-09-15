@@ -107,7 +107,7 @@ export default function About() {
                   src={aboutPhotos[0]} 
                   alt="About Chitroborno" 
                   decoding="async"
-                  className="w-full h-48 object-cover rounded-lg cursor-pointer shadow-lg shadow-black/50" 
+                  className="w-full h-auto aspect-[4/5] object-cover rounded-lg cursor-pointer shadow-lg shadow-black/50" 
                 />
               )}
               {aboutPhotos[1] && (
@@ -118,7 +118,7 @@ export default function About() {
                   src={aboutPhotos[1]} 
                   alt="About Chitroborno" 
                   decoding="async"
-                  className="w-full h-64 object-cover rounded-lg cursor-pointer shadow-lg shadow-black/50" 
+                  className="w-full h-auto aspect-square object-cover rounded-lg cursor-pointer shadow-lg shadow-black/50" 
                 />
               )}
             </div>
@@ -131,7 +131,7 @@ export default function About() {
                   src={aboutPhotos[2]} 
                   alt="About Chitroborno" 
                   decoding="async"
-                  className="w-full h-64 object-cover rounded-lg cursor-pointer shadow-lg shadow-black/50" 
+                  className="w-full h-auto aspect-square object-cover rounded-lg cursor-pointer shadow-lg shadow-black/50" 
                 />
               )}
               {aboutPhotos[3] && (
@@ -142,7 +142,7 @@ export default function About() {
                   src={aboutPhotos[3]} 
                   alt="About Chitroborno" 
                   decoding="async"
-                  className="w-full h-48 object-cover rounded-lg cursor-pointer shadow-lg shadow-black/50" 
+                  className="w-full h-auto aspect-[4/5] object-cover rounded-lg cursor-pointer shadow-lg shadow-black/50" 
                 />
               )}
             </div>

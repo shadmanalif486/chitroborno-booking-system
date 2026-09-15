@@ -25,19 +25,42 @@ export default function Photos() {
     return () => unsub();
   }, []);
 
-  const filteredImages = (
-    activeCategory === "All"
+  const filteredImages = React.useMemo(() => {
+    let filtered = activeCategory === "All"
       ? photos.filter((img) => ["Holud", "Wedding", "Reception", "Portraits"].includes(img.category))
-      : photos.filter((img) => img.category === activeCategory)
-  ).sort((a, b) => {
+      : photos.filter((img) => img.category === activeCategory);
+
     if (activeCategory === "All") {
-      const order: Record<string, number> = { "Wedding": 1, "Holud": 2, "Reception": 3, "Portraits": 4 };
-      const orderA = order[a.category] || 99;
-      const orderB = order[b.category] || 99;
-      if (orderA !== orderB) return orderA - orderB;
+      // Group by category
+      const byCategory: Record<string, any[]> = {};
+      filtered.forEach(img => {
+        if (!byCategory[img.category]) byCategory[img.category] = [];
+        byCategory[img.category].push(img);
+      });
+
+      // Round-robin mix to prevent same category appearing consecutively
+      const mixed: any[] = [];
+      const categories = Object.keys(byCategory);
+      
+      let maxLen = 0;
+      categories.forEach(cat => {
+        if (byCategory[cat].length > maxLen) {
+          maxLen = byCategory[cat].length;
+        }
+      });
+
+      for (let i = 0; i < maxLen; i++) {
+        categories.forEach(cat => {
+          if (byCategory[cat][i]) {
+            mixed.push(byCategory[cat][i]);
+          }
+        });
+      }
+      return mixed;
     }
-    return 0; // Keep original createdAt desc order for same category
-  });
+    
+    return filtered;
+  }, [photos, activeCategory]);
 
   const handleNext = () => {
     if (selectedImageIndex !== null) {
@@ -110,7 +133,7 @@ export default function Photos() {
         </motion.div>
 
         {/* Image Grid */}
-        <div className="columns-1 sm:columns-2 lg:columns-3 gap-6">
+        <div className="columns-2 md:columns-3 lg:columns-4 gap-2 md:gap-4 px-2 md:px-0">
           <AnimatePresence mode="popLayout">
             {filteredImages.map((image, index) => (
               <motion.div
@@ -121,7 +144,7 @@ export default function Photos() {
                 viewport={{ once: true, margin: "0px 0px -50px 0px" }}
                 exit={{ opacity: 0, scale: 0.9, filter: "blur(10px)" }}
                 transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-                className="relative group overflow-hidden rounded-2xl bg-zinc-900 cursor-pointer break-inside-avoid mb-6"
+                className="relative group overflow-hidden rounded-xl bg-zinc-900 cursor-pointer break-inside-avoid mb-2 md:mb-4"
                 onClick={() => {
                   setIsImageLoading(true);
                   setSelectedImageIndex(index);
@@ -134,11 +157,11 @@ export default function Photos() {
                   loading="lazy"
                   decoding="async"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-6">
-                  <span className="text-orange-500 text-sm font-bold uppercase tracking-widest mb-2">
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4 md:p-6">
+                  <span className="text-orange-500 text-xs md:text-sm font-bold uppercase tracking-widest mb-1 md:mb-2">
                     {image.category}
                   </span>
-                  <h3 className="text-white text-xl font-semibold">
+                  <h3 className="text-white text-base md:text-xl font-semibold">
                     View Project
                   </h3>
                 </div>

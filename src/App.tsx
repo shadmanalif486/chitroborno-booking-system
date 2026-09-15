@@ -63,7 +63,17 @@ function PageWrapper({ children }: { children: React.ReactNode }) {
 function App() {
   const location = useLocation();
   const isBookingPage = location.pathname === '/booking';
-  const isAndroid = typeof window !== 'undefined' && !!(window as any).Android;
+  
+  // Checking both legacy webview injection and Capacitor native detection
+  const isNativeAndroid = typeof window !== 'undefined' && 
+    (!!(window as any).Android || (window as any).Capacitor?.isNativePlatform());
+
+  React.useEffect(() => {
+    // Force redirect to booking page if running natively
+    if (isNativeAndroid && location.pathname !== '/booking') {
+      window.location.replace('/booking');
+    }
+  }, [isNativeAndroid, location]);
 
   React.useEffect(() => {
     if (isBookingPage) {
@@ -73,15 +83,28 @@ function App() {
     }
   }, [isBookingPage]);
 
+  // If native Android, don't show cursor, navbar, or footer. Render raw.
+  if (isNativeAndroid) {
+    return (
+      <AuthProvider>
+        <div className="min-h-screen bg-black text-white font-sans selection:bg-orange-500 selection:text-white flex flex-col overflow-x-hidden">
+          <main className="flex-grow">
+            <AnimatedRoutes />
+          </main>
+        </div>
+      </AuthProvider>
+    );
+  }
+
   return (
     <AuthProvider>
       {!isBookingPage && <CustomCursor />}
       <div className="min-h-screen bg-black text-white font-sans selection:bg-orange-500 selection:text-white flex flex-col overflow-x-hidden">
-        {!isBookingPage && !isAndroid && <Navbar />}
-        <main className={`flex-grow ${isBookingPage && !isAndroid ? '' : 'pt-20 md:pt-24'}`}>
+        {!isBookingPage && <Navbar />}
+        <main className={`flex-grow ${isBookingPage ? '' : 'pt-20 md:pt-24'}`}>
           <AnimatedRoutes />
         </main>
-        {!isBookingPage && !isAndroid && <Footer />}
+        {!isBookingPage && <Footer />}
       </div>
     </AuthProvider>
   );

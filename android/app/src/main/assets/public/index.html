@@ -3,12 +3,134 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <link rel="manifest" href="/manifest.json" />
     <title>Chitroborno - চিত্রবর্ণ</title>
-    <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#3b82f6">
-    <script type="module" crossorigin src="/assets/index-BWbIIxWB.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-B9_C_pZ5.css">
-  </head>
+    <link rel="icon" type="image/png" href="/logo.png" />
+    <meta name="description" content="Chitroborno (চিত্রবর্ণ) provides premium candid wedding photography and cinematic videography in Bangladesh. We beautifully capture the magic of your special day." />
+    <meta name="keywords" content="Chitroborno, চিত্রবর্ণ, Best wedding photography Bangladesh, Premium wedding photographer Dhaka, Candid wedding photography, Cinematic wedding video, Event photography Mymensingh, Pre-wedding photoshoot, Bridal portrait, Holud photography, Professional photographer BD, ওয়েডিং ফটোগ্রাফি, Haluaghat wedding photographer, Sherpur wedding photographer, Phulpur wedding photographer, Netrokona wedding photographer, Kishorganj wedding photographer, Gazipur wedding photographer, Savar wedding photographer, Puran Dhaka wedding photographer" />
+    
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://www.chitroborno.online/" />
+    <meta property="og:title" content="Chitroborno - চিত্রবর্ণ | Premium Wedding Photography in Bangladesh" />
+    <meta property="og:description" content="Chitroborno provides premium candid wedding photography and cinematic videography in Bangladesh. We beautifully capture the magic of your special day." />
+    <meta property="og:image" content="https://www.chitroborno.online/145.jpg" />
+
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:url" content="https://www.chitroborno.online/" />
+    <meta property="twitter:title" content="Chitroborno - চিত্রবর্ণ | Premium Wedding Photography in Bangladesh" />
+    <meta property="twitter:description" content="Chitroborno provides premium candid wedding photography and cinematic videography in Bangladesh. We beautifully capture the magic of your special day." />
+    <meta property="twitter:image" content="https://www.chitroborno.online/145.jpg" />
+    
+    <!-- Local SEO -->
+    <meta name="geo.region" content="BD" />
+    <meta name="geo.placename" content="Mymensingh" />
+
+    <meta name="theme-color" content="#eab308">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <script>
+      (function() {
+        function isViteBenignError(msg) {
+          if (!msg) return false;
+          var s = String(msg).toLowerCase();
+          return s.indexOf('[vite]') !== -1 ||
+                 s.indexOf('failed to connect to websocket') !== -1 ||
+                 s.indexOf('websocket closed without opened') !== -1;
+        }
+        function isRefreshTokenError(msg) {
+          if (!msg) return false;
+          var s = String(msg).toLowerCase();
+          return s.indexOf('invalid refresh token') !== -1 ||
+                 s.indexOf('refresh token not found') !== -1 ||
+                 s.indexOf('refresh_token_not_found') !== -1 ||
+                 s.indexOf('token expired') !== -1 ||
+                 s.indexOf('invalid_grant') !== -1;
+        }
+        function purgeStaleTokens() {
+          try {
+            var keysToRemove = [];
+            for (var i = 0; i < localStorage.length; i++) {
+              var k = localStorage.key(i);
+              if (k && k.indexOf('-auth-token') !== -1) {
+                keysToRemove.push(k);
+              }
+            }
+            keysToRemove.forEach(function(k) { localStorage.removeItem(k); });
+          } catch(e) {}
+        }
+        // Intercept early console.error before module scripts run
+        var originalConsoleError = console.error;
+        console.error = function() {
+          var args = Array.prototype.slice.call(arguments);
+          var fullMsg = args.map(function(arg) {
+            if (typeof arg === 'string') return arg;
+            if (arg && typeof arg === 'object') {
+              return arg.message || arg.error_description || arg.msg || '';
+            }
+            return String(arg || '');
+          }).join(' ');
+
+          if (isViteBenignError(fullMsg) || (args[0] && String(args[0]).indexOf('[vite]') !== -1)) {
+            console.debug.apply(console, args);
+            return;
+          }
+
+          if (isRefreshTokenError(fullMsg)) {
+            purgeStaleTokens();
+            return;
+          }
+
+          originalConsoleError.apply(console, args);
+        };
+
+        window.addEventListener('error', function(e) {
+          var msg = (e && (e.message || (e.error && e.error.message))) || '';
+          if (isViteBenignError(msg)) {
+            e.preventDefault();
+            e.stopPropagation();
+            return true;
+          }
+          if (isRefreshTokenError(msg)) {
+            e.preventDefault();
+            e.stopPropagation();
+            purgeStaleTokens();
+            return true;
+          }
+        }, true);
+        window.addEventListener('unhandledrejection', function(e) {
+          var reason = e.reason;
+          var msg = (reason && (reason.message || reason.error_description)) || String(reason || '');
+          if (isViteBenignError(msg)) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
+          if (isRefreshTokenError(msg)) {
+            e.preventDefault();
+            e.stopPropagation();
+            purgeStaleTokens();
+          }
+        }, true);
+      })();
+    </script>
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-VGT5SV436N"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+
+      gtag('config', 'G-VGT5SV436N');
+    </script>
+    <script type="module" crossorigin src="/assets/index-Di-1wrnJ.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/react-vendor-C1niELAi.js">
+    <link rel="modulepreload" crossorigin href="/assets/firebase-vendor-DW5Rwp5E.js">
+    <link rel="modulepreload" crossorigin href="/assets/framer-motion-JcImgd3u.js">
+    <link rel="modulepreload" crossorigin href="/assets/lucide-icons-CbZJ2TCc.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-DKo0cHBN.css">
+  <link rel="manifest" href="/manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="/registerSW.js"></script></head>
   <body class="bg-gray-50 text-gray-900 antialiased">
     <div id="root"></div>
   </body>
