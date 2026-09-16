@@ -197,13 +197,13 @@ export default function Packages() {
                     </div>
                     <div className="flex items-center gap-3">
                       <h3 className="text-2xl font-bold tracking-tight">{category.title}</h3>
-                      <button 
+                      <div 
                         onClick={(e) => handleCopyLink(e, category.id)}
-                        className="p-2 bg-white/5 hover:bg-orange-500/20 text-gray-400 hover:text-orange-500 rounded-lg transition-colors"
+                        className="p-2 bg-white/5 hover:bg-orange-500/20 text-gray-400 hover:text-orange-500 rounded-lg transition-colors cursor-pointer"
                         title="Copy direct link"
                       >
                         {copiedId === category.id ? <Check className="w-4 h-4 text-green-500" /> : <Link2 className="w-4 h-4" />}
-                      </button>
+                      </div>
                     </div>
                   </div>
                   {expandedCategory === category.id ? (
@@ -238,7 +238,7 @@ export default function Packages() {
                                   <h4 className="font-bold text-lg tracking-wide">{sub.title}</h4>
                                   <div 
                                     onClick={(e) => handleCopyLink(e, sub.id)}
-                                    className="p-1.5 bg-white/5 hover:bg-orange-500/20 text-gray-400 hover:text-orange-500 rounded-md transition-colors"
+                                    className="p-1.5 bg-white/5 hover:bg-orange-500/20 text-gray-400 hover:text-orange-500 rounded-md transition-colors cursor-pointer"
                                     title="Copy direct link"
                                   >
                                     {copiedId === sub.id ? <Check className="w-4 h-4 text-green-500" /> : <Link2 className="w-4 h-4" />}
