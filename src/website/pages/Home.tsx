@@ -8,7 +8,24 @@ import { TeamMember } from "../../types";
 import { collection, onSnapshot, query, orderBy, limit } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "../../lib/firebase";
 
-const slideImages: string[] = [];
+const getInitialSlides = (): string[] => {
+  try {
+    const cached = localStorage.getItem('chitroborno_hero_slides');
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed;
+      }
+    }
+  } catch (e) {
+    // Ignore cache errors
+  }
+  // High quality elegant dark/wedding default fallback
+  return [
+    'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&q=80&w=1920',
+    'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&q=80&w=1920'
+  ];
+};
 
 export default function Home() {
   const { hero, testimonials, about } = websiteContent;
@@ -36,7 +53,7 @@ export default function Home() {
     };
   }, [activeVideo]);
   const [films, setFilms] = useState<any[]>([]);
-  const [slides, setSlides] = useState<string[]>(slideImages);
+  const [slides, setSlides] = useState<string[]>(getInitialSlides());
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
 
   useEffect(() => {
@@ -52,7 +69,10 @@ export default function Home() {
       query(collection(db, "hero_slides"), orderBy("createdAt", "desc")),
       (snapshot) => {
         const docs = snapshot.docs.map(doc => (doc.data() as any).url);
-        setSlides(docs.length > 0 ? docs : slideImages);
+        if (docs.length > 0) {
+          setSlides(docs);
+          localStorage.setItem('chitroborno_hero_slides', JSON.stringify(docs));
+        }
       },
       (err) => handleFirestoreError(err, OperationType.GET, "hero_slides")
     );
