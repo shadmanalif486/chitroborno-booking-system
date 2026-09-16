@@ -36,6 +36,7 @@ function AnimatedRoutes() {
             <Route path="/photos" element={<PageWrapper><Photos /></PageWrapper>} />
             <Route path="/films" element={<PageWrapper><Films /></PageWrapper>} />
             <Route path="/packages" element={<PageWrapper><Packages /></PageWrapper>} />
+            <Route path="/packages/:packageId" element={<PageWrapper><Packages /></PageWrapper>} />
             <Route path="/about" element={<PageWrapper><About /></PageWrapper>} />
             <Route path="/booking" element={<BookingApp />} />
             <Route path="/find-my-photos" element={<PageWrapper><FindMyPhotos /></PageWrapper>} />
