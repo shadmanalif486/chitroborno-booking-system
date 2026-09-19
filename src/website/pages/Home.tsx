@@ -4,48 +4,61 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "react-router-dom";
 import { Download, ScanFace, Play, Calendar, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { websiteContent } from "../../data/content";
+import { initialRealPhotos, getOptimizedImageUrl } from "../../data/realPhotos";
 import { TeamMember } from "../../types";
 import { collection, onSnapshot, query, orderBy, limit } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "../../lib/firebase";
+
+const defaultRealSlides = [
+  'https://res.cloudinary.com/dm5cs8e5b/image/upload/v1789454145/yj540eeulo6xebfg2w91.jpg',
+  'https://res.cloudinary.com/dm5cs8e5b/image/upload/v1789454238/crteliviggmxqbxgm6ut.jpg',
+  'https://res.cloudinary.com/dm5cs8e5b/image/upload/v1775034894/rbv8tkxdkbu9mofkofac.jpg',
+  'https://res.cloudinary.com/dm5cs8e5b/image/upload/v1775031824/njpvphkrrdmymcedt6kd.jpg',
+  'https://res.cloudinary.com/dm5cs8e5b/image/upload/v1789454351/gt8xzurn0tjnkxlih2e1.jpg'
+];
 
 const getInitialSlides = (): string[] => {
   try {
     const cached = localStorage.getItem('chitroborno_hero_slides');
     if (cached) {
       const parsed = JSON.parse(cached);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      const hasDemo = parsed.some((url: string) => url.includes('unsplash.com'));
+      if (!hasDemo && Array.isArray(parsed) && parsed.length > 0) {
         return parsed;
+      } else {
+        localStorage.removeItem('chitroborno_hero_slides');
       }
     }
   } catch (e) {
     // Ignore cache errors
   }
-  // High quality elegant dark/wedding default fallback
-  return [
-    'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&q=80&w=1920',
-    'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&q=80&w=1920'
-  ];
+  return defaultRealSlides;
 };
+
+const defaultRealFeatured = [
+  initialRealPhotos.find(p => p.category === 'Wedding') || initialRealPhotos[0],
+  initialRealPhotos.find(p => p.category === 'Holud') || initialRealPhotos[1],
+  initialRealPhotos.find(p => p.category === 'Reception') || initialRealPhotos[2],
+  initialRealPhotos.find(p => p.category === 'Portraits') || initialRealPhotos[3],
+  initialRealPhotos.find((p, idx) => p.category === 'Wedding' && idx > 5) || initialRealPhotos[4]
+].filter(Boolean);
 
 const getInitialFeaturedPhotos = (): any[] => {
   try {
     const cached = localStorage.getItem('chitroborno_featured_photos');
     if (cached) {
       const parsed = JSON.parse(cached);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      const hasDemo = parsed.some((p: any) => p.url && p.url.includes('unsplash.com'));
+      if (!hasDemo && Array.isArray(parsed) && parsed.length > 0) {
         return parsed;
+      } else {
+        localStorage.removeItem('chitroborno_featured_photos');
       }
     }
   } catch (e) {
     // Ignore cache error
   }
-  return [
-    { id: 'f1', url: 'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&q=80&w=800', category: 'Wedding' },
-    { id: 'f2', url: 'https://images.unsplash.com/photo-1520854221256-17451cc331bf?auto=format&fit=crop&q=80&w=800', category: 'Holud' },
-    { id: 'f3', url: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&q=80&w=800', category: 'Reception' },
-    { id: 'f4', url: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&q=80&w=800', category: 'Portraits' },
-    { id: 'f5', url: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&q=80&w=800', category: 'Wedding' }
-  ];
+  return defaultRealFeatured;
 };
 
 export default function Home() {
@@ -136,15 +149,7 @@ export default function Home() {
             localStorage.setItem('chitroborno_featured_photos', JSON.stringify(finalFeatured));
           } catch (e) {}
         } else {
-          // Fallback to specific photos if database is empty
-          const fallbackPhotos = [
-            { id: 'f1', url: 'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&q=80&w=800', category: 'Wedding' },
-            { id: 'f2', url: 'https://images.unsplash.com/photo-1520854221256-17451cc331bf?auto=format&fit=crop&q=80&w=800', category: 'Holud' },
-            { id: 'f3', url: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&q=80&w=800', category: 'Reception' },
-            { id: 'f4', url: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&q=80&w=800', category: 'Portraits' },
-            { id: 'f5', url: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&q=80&w=800', category: 'Wedding' }
-          ];
-          setPhotos(fallbackPhotos);
+          setPhotos(defaultRealFeatured);
         }
       },
       (err) => handleFirestoreError(err, OperationType.GET, "photos")
@@ -398,7 +403,7 @@ export default function Home() {
                     }`}
                   >
                     <img
-                      src={photo.url}
+                      src={getOptimizedImageUrl(photo.url, 800)}
                       alt={photo.category || "Featured Photo"}
                       loading={idx < 2 ? "eager" : "lazy"}
                       decoding="async"

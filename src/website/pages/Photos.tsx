@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { websiteContent } from "../../data/content";
+import { initialRealPhotos, getOptimizedImageUrl } from "../../data/realPhotos";
 import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "../../lib/firebase";
 
@@ -11,12 +12,18 @@ const getInitialPhotos = () => {
     const cached = localStorage.getItem("chitroborno_photos_cache");
     if (cached) {
       const parsed = JSON.parse(cached);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      // Ensure it contains real photos and NOT unsplash demo photos
+      const hasDemo = parsed.some((p: any) => p.url && p.url.includes("unsplash.com"));
+      if (!hasDemo && Array.isArray(parsed) && parsed.length > 0) {
+        return parsed;
+      } else {
+        localStorage.removeItem("chitroborno_photos_cache");
+      }
     }
   } catch (e) {
     // Ignore cache error
   }
-  return websiteContent.portfolio.images;
+  return initialRealPhotos;
 };
 
 interface PhotoCardProps {
@@ -28,6 +35,7 @@ interface PhotoCardProps {
 
 function PhotoCard({ image, index, onSelect }: PhotoCardProps) {
   const [isLoaded, setIsLoaded] = useState(false);
+  const optimizedUrl = getOptimizedImageUrl(image.url, 800);
 
   return (
     <motion.div
@@ -43,13 +51,13 @@ function PhotoCard({ image, index, onSelect }: PhotoCardProps) {
     >
       {/* Background skeleton to hold layout space and prevent jitter */}
       {!isLoaded && (
-        <div className="absolute inset-0 bg-zinc-900/90 animate-pulse flex items-center justify-center">
-          <div className="w-6 h-6 rounded-full border-2 border-zinc-800 border-t-orange-500/60 animate-spin" />
+        <div className="absolute inset-0 bg-zinc-850 animate-pulse flex items-center justify-center">
+          <div className="w-6 h-6 rounded-full border-2 border-zinc-700 border-t-orange-500/80 animate-spin" />
         </div>
       )}
 
       <img
-        src={image.url}
+        src={optimizedUrl}
         alt={image.category}
         className={`w-full h-auto object-cover transition-all duration-500 group-hover:scale-105 ${
           isLoaded ? "opacity-100" : "opacity-0"
@@ -83,7 +91,9 @@ export default function Photos() {
       query(collection(db, "photos"), orderBy("createdAt", "desc")),
       (snapshot) => {
         const docs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        const list = docs.length > 0 ? docs : portfolio.images;
+        // Clean out any demo photos
+        const realDocs = docs.filter((d: any) => d.url && !d.url.includes("unsplash.com"));
+        const list = realDocs.length > 0 ? realDocs : initialRealPhotos;
         setPhotos(list);
         try {
           localStorage.setItem("chitroborno_photos_cache", JSON.stringify(list));
@@ -98,18 +108,19 @@ export default function Photos() {
 
   const filteredImages = React.useMemo(() => {
     let filtered = activeCategory === "All"
-      ? photos.filter((img) => ["Holud", "Wedding", "Reception", "Portraits"].includes(img.category))
-      : photos.filter((img) => img.category === activeCategory);
+      ? photos.filter((img) => !img.url?.includes("unsplash.com"))
+      : photos.filter((img) => img.category === activeCategory && !img.url?.includes("unsplash.com"));
 
     if (activeCategory === "All") {
       // Group by category
       const byCategory: Record<string, any[]> = {};
       filtered.forEach(img => {
-        if (!byCategory[img.category]) byCategory[img.category] = [];
-        byCategory[img.category].push(img);
+        const cat = img.category || "Wedding";
+        if (!byCategory[cat]) byCategory[cat] = [];
+        byCategory[cat].push(img);
       });
 
-      // Round-robin mix to prevent same category appearing consecutively
+      // Round-robin mix so all categories appear right at the top
       const mixed: any[] = [];
       const categories = Object.keys(byCategory);
       
@@ -286,7 +297,7 @@ export default function Photos() {
                   </div>
                 )}
                 <img
-                  src={filteredImages[selectedImageIndex].url}
+                  src={getOptimizedImageUrl(filteredImages[selectedImageIndex].url, 1600)}
                   alt={filteredImages[selectedImageIndex].category}
                   onLoad={() => setIsImageLoading(false)}
                   decoding="async"

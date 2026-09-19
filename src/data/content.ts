@@ -1,3 +1,5 @@
+import { initialRealPhotos } from "./realPhotos";
+
 export const websiteContent = {
   hero: {
     title: "চিত্রবর্ণ - Chitroborno",
@@ -24,28 +26,7 @@ export const websiteContent = {
   ],
   portfolio: {
     categories: ["All", "Holud", "Wedding", "Reception", "Corporate", "Portraits"],
-    images: [
-      { id: 1, url: "https://images.unsplash.com/photo-1583939003579-730e3918a45a?auto=format&fit=crop&q=80&w=800", category: "Wedding" },
-      { id: 2, url: "https://images.unsplash.com/photo-1520854221256-17451cc331bf?auto=format&fit=crop&q=80&w=800", category: "Holud" },
-      { id: 3, url: "https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&q=80&w=800", category: "Wedding" },
-      { id: 4, url: "https://images.unsplash.com/photo-1522673607200-1648832cee98?auto=format&fit=crop&q=80&w=800", category: "Holud" },
-      { id: 5, url: "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&q=80&w=800", category: "Wedding" },
-      { id: 6, url: "https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&q=80&w=800", category: "Wedding" },
-      { id: 7, url: "https://images.unsplash.com/photo-1515934751635-c81c6bc9a2d8?auto=format&fit=crop&q=80&w=800", category: "Wedding" },
-      { id: 8, url: "https://images.unsplash.com/photo-1583939003579-730e3918a45a?auto=format&fit=crop&q=80&w=800", category: "Holud" },
-      { id: 9, url: "https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&q=80&w=800", category: "Wedding" },
-      { id: 10, url: "https://images.unsplash.com/photo-1522673607200-1648832cee98?auto=format&fit=crop&q=80&w=800", category: "Holud" },
-      { id: 11, url: "https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&q=80&w=800", category: "Corporate" },
-      { id: 12, url: "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&q=80&w=800", category: "Wedding" },
-      { id: 13, url: "https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&q=80&w=800", category: "Wedding" },
-      { id: 14, url: "https://images.unsplash.com/photo-1520854221256-17451cc331bf?auto=format&fit=crop&q=80&w=800", category: "Holud" },
-      { id: 15, url: "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&q=80&w=800", category: "Wedding" },
-      { id: 16, url: "https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&q=80&w=800", category: "Wedding" },
-      { id: 17, url: "https://images.unsplash.com/photo-1515934751635-c81c6bc9a2d8?auto=format&fit=crop&q=80&w=800", category: "Wedding" },
-      { id: 18, url: "https://images.unsplash.com/photo-1583939003579-730e3918a45a?auto=format&fit=crop&q=80&w=800", category: "Holud" },
-      { id: 19, url: "https://images.unsplash.com/photo-1522673607200-1648832cee98?auto=format&fit=crop&q=80&w=800", category: "Holud" },
-      { id: 20, url: "https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&q=80&w=800", category: "Portraits" },
-    ]
+    images: initialRealPhotos,
   },
   findMyPhotos: [
     {

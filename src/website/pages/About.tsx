@@ -39,20 +39,20 @@ export default function About() {
       (snapshot) => {
         const docs = snapshot.docs.map(doc => (doc.data() as any).url);
         const fallbackImages = [
-          "https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&q=80&w=400",
-          "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&q=80&w=400",
-          "https://images.unsplash.com/photo-1520854221256-17451cc331bf?auto=format&fit=crop&q=80&w=400",
-          "https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&q=80&w=400"
+          "https://res.cloudinary.com/dm5cs8e5b/image/upload/v1789454771/j7oxzreyagecqoibd3fu.jpg",
+          "https://res.cloudinary.com/dm5cs8e5b/image/upload/v1775836374/fhras8gooizxqkak51dd.jpg",
+          "https://res.cloudinary.com/dm5cs8e5b/image/upload/v1775836351/idlwensspsxphi70phiq.jpg",
+          "https://res.cloudinary.com/dm5cs8e5b/image/upload/v1775836301/wazzycwvcfwpzti2yhzg.jpg"
         ];
         setAboutPhotos(docs.length > 0 ? docs : fallbackImages);
       },
       (err) => {
         console.error("Firestore error in about photos:", err);
         const fallbackImages = [
-            "https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&q=80&w=400",
-            "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&q=80&w=400",
-            "https://images.unsplash.com/photo-1520854221256-17451cc331bf?auto=format&fit=crop&q=80&w=400",
-            "https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&q=80&w=400"
+          "https://res.cloudinary.com/dm5cs8e5b/image/upload/v1789454771/j7oxzreyagecqoibd3fu.jpg",
+          "https://res.cloudinary.com/dm5cs8e5b/image/upload/v1775836374/fhras8gooizxqkak51dd.jpg",
+          "https://res.cloudinary.com/dm5cs8e5b/image/upload/v1775836351/idlwensspsxphi70phiq.jpg",
+          "https://res.cloudinary.com/dm5cs8e5b/image/upload/v1775836301/wazzycwvcfwpzti2yhzg.jpg"
         ];
         setAboutPhotos(fallbackImages);
       }
