@@ -30,44 +30,71 @@ interface PhotoCardProps {
   key?: any;
   image: any;
   index: number;
+  staggerIndex: number;
   onSelect: () => void;
 }
 
-function PhotoCard({ image, index, onSelect }: PhotoCardProps) {
+function useColumnCount() {
+  const [columns, setColumns] = useState(() => {
+    if (typeof window === "undefined") return 4;
+    const w = window.innerWidth;
+    if (w < 768) return 2;
+    if (w < 1024) return 3;
+    return 4;
+  });
+
+  useEffect(() => {
+    const updateCols = () => {
+      const w = window.innerWidth;
+      let next = 4;
+      if (w < 768) next = 2;
+      else if (w < 1024) next = 3;
+      setColumns(prev => (prev !== next ? next : prev));
+    };
+
+    updateCols();
+    window.addEventListener("resize", updateCols);
+    return () => window.removeEventListener("resize", updateCols);
+  }, []);
+
+  return columns;
+}
+
+function PhotoCard({ image, index, staggerIndex, onSelect }: PhotoCardProps) {
   const [isLoaded, setIsLoaded] = useState(false);
   const optimizedUrl = getOptimizedImageUrl(image.url, 800);
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.96 }}
-      animate={{ opacity: 1, scale: 1 }}
+      initial={{ opacity: 0, y: 32, scale: 0.97 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{
-        duration: 0.45,
-        delay: Math.min(index * 0.025, 0.3),
+        duration: 0.55,
+        delay: Math.min(staggerIndex * 0.035, 0.4),
         ease: [0.22, 1, 0.36, 1],
       }}
-      className="relative group overflow-hidden rounded-xl bg-zinc-900 cursor-pointer break-inside-avoid mb-2 md:mb-4 min-h-[180px] md:min-h-[240px] transform-gpu"
+      className="relative group overflow-hidden rounded-xl md:rounded-2xl bg-zinc-900 cursor-pointer shadow-md hover:shadow-2xl hover:shadow-orange-500/10 transition-shadow duration-300 border border-white/5 transform-gpu"
       onClick={onSelect}
     >
-      {/* Background skeleton to hold layout space and prevent jitter */}
+      {/* Background placeholder during initial image fetch */}
       {!isLoaded && (
-        <div className="absolute inset-0 bg-zinc-850 animate-pulse flex items-center justify-center">
-          <div className="w-6 h-6 rounded-full border-2 border-zinc-700 border-t-orange-500/80 animate-spin" />
+        <div className="w-full aspect-[3/4] bg-zinc-900/90 animate-pulse flex items-center justify-center">
+          <div className="w-6 h-6 rounded-full border-2 border-zinc-700 border-t-orange-500 animate-spin opacity-50" />
         </div>
       )}
 
       <img
         src={optimizedUrl}
-        alt={image.category}
-        className={`w-full h-auto object-cover transition-all duration-500 group-hover:scale-105 ${
-          isLoaded ? "opacity-100" : "opacity-0"
+        alt={image.category || "Photo"}
+        className={`w-full h-auto object-cover transition-all duration-700 group-hover:scale-105 ${
+          isLoaded ? "opacity-100 block" : "opacity-0 absolute inset-0"
         }`}
-        loading={index < 8 ? "eager" : "lazy"}
+        loading={staggerIndex < 8 ? "eager" : "lazy"}
         decoding="async"
         onLoad={() => setIsLoaded(true)}
       />
 
-      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4 md:p-6 pointer-events-none">
+      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4 md:p-6 pointer-events-none">
         <span className="text-orange-500 text-xs md:text-sm font-bold uppercase tracking-widest mb-1 md:mb-2">
           {image.category}
         </span>
@@ -108,19 +135,20 @@ export default function Photos() {
 
   const filteredImages = React.useMemo(() => {
     let filtered = activeCategory === "All"
-      ? photos.filter((img) => !img.url?.includes("unsplash.com"))
+      ? photos.filter((img) => !img.url?.includes("unsplash.com") && img.category !== "Corporate")
       : photos.filter((img) => img.category === activeCategory && !img.url?.includes("unsplash.com"));
 
     if (activeCategory === "All") {
-      // Group by category
+      // Group by category (excluding Corporate)
       const byCategory: Record<string, any[]> = {};
       filtered.forEach(img => {
         const cat = img.category || "Wedding";
+        if (cat === "Corporate") return;
         if (!byCategory[cat]) byCategory[cat] = [];
         byCategory[cat].push(img);
       });
 
-      // Round-robin mix so all categories appear right at the top
+      // Round-robin mix so all wedding & event categories appear right at the top
       const mixed: any[] = [];
       const categories = Object.keys(byCategory);
       
@@ -143,6 +171,19 @@ export default function Photos() {
     
     return filtered;
   }, [photos, activeCategory]);
+
+  const columnCount = useColumnCount();
+
+  const columnsData = React.useMemo(() => {
+    const cols: { item: any; originalIndex: number }[][] = Array.from(
+      { length: columnCount },
+      () => []
+    );
+    filteredImages.forEach((item, index) => {
+      cols[index % columnCount].push({ item, originalIndex: index });
+    });
+    return cols;
+  }, [filteredImages, columnCount]);
 
   const handleNext = () => {
     if (selectedImageIndex !== null) {
@@ -221,19 +262,30 @@ export default function Photos() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
-            className="columns-2 md:columns-3 lg:columns-4 gap-2 md:gap-4 px-2 md:px-0"
+            transition={{ duration: 0.3 }}
+            className={`grid gap-3 md:gap-5 items-start ${
+              columnCount === 2
+                ? "grid-cols-2"
+                : columnCount === 3
+                ? "grid-cols-3"
+                : "grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
+            } px-2 md:px-0`}
           >
-            {filteredImages.map((image, index) => (
-              <PhotoCard
-                key={image.id || `${activeCategory}-${index}`}
-                image={image}
-                index={index}
-                onSelect={() => {
-                  setIsImageLoading(true);
-                  setSelectedImageIndex(index);
-                }}
-              />
+            {columnsData.map((col, colIdx) => (
+              <div key={colIdx} className="flex flex-col gap-3 md:gap-5 min-w-0">
+                {col.map(({ item, originalIndex }, itemIdx) => (
+                  <PhotoCard
+                    key={item.id || `${activeCategory}-${originalIndex}`}
+                    image={item}
+                    index={originalIndex}
+                    staggerIndex={itemIdx * columnCount + colIdx}
+                    onSelect={() => {
+                      setIsImageLoading(true);
+                      setSelectedImageIndex(originalIndex);
+                    }}
+                  />
+                ))}
+              </div>
             ))}
           </motion.div>
         </AnimatePresence>
