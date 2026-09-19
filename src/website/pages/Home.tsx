@@ -27,10 +27,31 @@ const getInitialSlides = (): string[] => {
   ];
 };
 
+const getInitialFeaturedPhotos = (): any[] => {
+  try {
+    const cached = localStorage.getItem('chitroborno_featured_photos');
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed;
+      }
+    }
+  } catch (e) {
+    // Ignore cache error
+  }
+  return [
+    { id: 'f1', url: 'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&q=80&w=800', category: 'Wedding' },
+    { id: 'f2', url: 'https://images.unsplash.com/photo-1520854221256-17451cc331bf?auto=format&fit=crop&q=80&w=800', category: 'Holud' },
+    { id: 'f3', url: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&q=80&w=800', category: 'Reception' },
+    { id: 'f4', url: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&q=80&w=800', category: 'Portraits' },
+    { id: 'f5', url: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&q=80&w=800', category: 'Wedding' }
+  ];
+};
+
 export default function Home() {
   const { hero, testimonials, about } = websiteContent;
   const [currentSlide, setCurrentSlide] = useState(0);
-  const [photos, setPhotos] = useState<any[]>([]);
+  const [photos, setPhotos] = useState<any[]>(getInitialFeaturedPhotos);
   const [activeVideo, setActiveVideo] = useState<string | null>(null);
   const [events, setEvents] = useState<any[]>([]);
   const sliderRef = useRef<HTMLDivElement>(null);
@@ -109,7 +130,11 @@ export default function Home() {
             }
           }
           
-          setPhotos(selected.slice(0, 5));
+          const finalFeatured = selected.slice(0, 5);
+          setPhotos(finalFeatured);
+          try {
+            localStorage.setItem('chitroborno_featured_photos', JSON.stringify(finalFeatured));
+          } catch (e) {}
         } else {
           // Fallback to specific photos if database is empty
           const fallbackPhotos = [
@@ -361,49 +386,27 @@ export default function Home() {
             {/* Right side masonry grid */}
             <div className="lg:w-2/3 w-full">
               <div className="columns-2 md:columns-3 gap-2 md:gap-4 w-full">
-                {photos.length > 0 && (
-                  <>
-                    {/* Main Feature */}
-                    {photos[0] && (
-                      <div className="break-inside-avoid overflow-hidden rounded-xl md:rounded-2xl group relative shadow-xl mb-2 md:mb-4">
-                        <img src={photos[0].url} alt={photos[0].category} loading="lazy" decoding="async" className="w-full h-auto object-contain transition-transform duration-1000 group-hover:scale-110" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                      </div>
-                    )}
-                    
-                    {/* Image 1 */}
-                    {photos[1] && (
-                      <div className="break-inside-avoid overflow-hidden rounded-xl md:rounded-2xl group relative shadow-xl mb-2 md:mb-4">
-                        <img src={photos[1].url} alt={photos[1].category} loading="lazy" decoding="async" className="w-full h-auto object-contain transition-transform duration-1000 group-hover:scale-110" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                      </div>
-                    )}
-
-                    {/* Image 2 */}
-                    {photos[2] && (
-                      <div className="break-inside-avoid overflow-hidden rounded-xl md:rounded-2xl group relative shadow-xl mb-2 md:mb-4">
-                        <img src={photos[2].url} alt={photos[2].category} loading="lazy" decoding="async" className="w-full h-auto object-contain transition-transform duration-1000 group-hover:scale-110" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                      </div>
-                    )}
-
-                    {/* Image 3 */}
-                    {photos[3] && (
-                      <div className="break-inside-avoid overflow-hidden rounded-xl md:rounded-2xl group relative shadow-xl hidden md:block mb-2 md:mb-4">
-                        <img src={photos[3].url} alt={photos[3].category} loading="lazy" decoding="async" className="w-full h-auto object-contain transition-transform duration-1000 group-hover:scale-110" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                      </div>
-                    )}
-
-                    {/* Image 4 */}
-                    {photos[4] && (
-                      <div className="break-inside-avoid overflow-hidden rounded-xl md:rounded-2xl group relative shadow-xl hidden md:block mb-2 md:mb-4">
-                        <img src={photos[4].url} alt={photos[4].category} loading="lazy" decoding="async" className="w-full h-auto object-contain transition-transform duration-1000 group-hover:scale-110" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                      </div>
-                    )}
-                  </>
-                )}
+                {photos.length > 0 && photos.slice(0, 5).map((photo, idx) => (
+                  <motion.div
+                    key={photo.id || idx}
+                    initial={{ opacity: 0, scale: 0.96 }}
+                    whileInView={{ opacity: 1, scale: 1 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.5, delay: idx * 0.08, ease: [0.22, 1, 0.36, 1] }}
+                    className={`break-inside-avoid overflow-hidden rounded-xl md:rounded-2xl group relative shadow-xl mb-2 md:mb-4 bg-zinc-900 min-h-[160px] md:min-h-[220px] ${
+                      idx >= 3 ? "hidden md:block" : ""
+                    }`}
+                  >
+                    <img
+                      src={photo.url}
+                      alt={photo.category || "Featured Photo"}
+                      loading={idx < 2 ? "eager" : "lazy"}
+                      decoding="async"
+                      className="w-full h-auto object-cover transition-transform duration-700 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                  </motion.div>
+                ))}
               </div>
             </div>
           </div>

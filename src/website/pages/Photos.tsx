@@ -6,10 +6,75 @@ import { websiteContent } from "../../data/content";
 import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "../../lib/firebase";
 
+const getInitialPhotos = () => {
+  try {
+    const cached = localStorage.getItem("chitroborno_photos_cache");
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (e) {
+    // Ignore cache error
+  }
+  return websiteContent.portfolio.images;
+};
+
+interface PhotoCardProps {
+  key?: any;
+  image: any;
+  index: number;
+  onSelect: () => void;
+}
+
+function PhotoCard({ image, index, onSelect }: PhotoCardProps) {
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.96 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{
+        duration: 0.45,
+        delay: Math.min(index * 0.025, 0.3),
+        ease: [0.22, 1, 0.36, 1],
+      }}
+      className="relative group overflow-hidden rounded-xl bg-zinc-900 cursor-pointer break-inside-avoid mb-2 md:mb-4 min-h-[180px] md:min-h-[240px] transform-gpu"
+      onClick={onSelect}
+    >
+      {/* Background skeleton to hold layout space and prevent jitter */}
+      {!isLoaded && (
+        <div className="absolute inset-0 bg-zinc-900/90 animate-pulse flex items-center justify-center">
+          <div className="w-6 h-6 rounded-full border-2 border-zinc-800 border-t-orange-500/60 animate-spin" />
+        </div>
+      )}
+
+      <img
+        src={image.url}
+        alt={image.category}
+        className={`w-full h-auto object-cover transition-all duration-500 group-hover:scale-105 ${
+          isLoaded ? "opacity-100" : "opacity-0"
+        }`}
+        loading={index < 8 ? "eager" : "lazy"}
+        decoding="async"
+        onLoad={() => setIsLoaded(true)}
+      />
+
+      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4 md:p-6 pointer-events-none">
+        <span className="text-orange-500 text-xs md:text-sm font-bold uppercase tracking-widest mb-1 md:mb-2">
+          {image.category}
+        </span>
+        <h3 className="text-white text-base md:text-xl font-semibold">
+          View Project
+        </h3>
+      </div>
+    </motion.div>
+  );
+}
+
 export default function Photos() {
   const { portfolio } = websiteContent;
   const [activeCategory, setActiveCategory] = useState("All");
-  const [photos, setPhotos] = useState<any[]>([]);
+  const [photos, setPhotos] = useState<any[]>(getInitialPhotos);
   const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(null);
   const [isImageLoading, setIsImageLoading] = useState(true);
 
@@ -18,7 +83,13 @@ export default function Photos() {
       query(collection(db, "photos"), orderBy("createdAt", "desc")),
       (snapshot) => {
         const docs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        setPhotos(docs.length > 0 ? docs : portfolio.images);
+        const list = docs.length > 0 ? docs : portfolio.images;
+        setPhotos(list);
+        try {
+          localStorage.setItem("chitroborno_photos_cache", JSON.stringify(list));
+        } catch (e) {
+          // Ignore storage error
+        }
       },
       (err) => handleFirestoreError(err, OperationType.GET, "photos")
     );
@@ -133,42 +204,28 @@ export default function Photos() {
         </motion.div>
 
         {/* Image Grid */}
-        <div className="columns-2 md:columns-3 lg:columns-4 gap-2 md:gap-4 px-2 md:px-0">
-          <AnimatePresence mode="popLayout">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeCategory}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
+            className="columns-2 md:columns-3 lg:columns-4 gap-2 md:gap-4 px-2 md:px-0"
+          >
             {filteredImages.map((image, index) => (
-              <motion.div
-                layout
-                key={image.id}
-                initial={{ opacity: 0, y: 40, scale: 0.9, filter: "blur(10px)" }}
-                whileInView={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
-                viewport={{ once: true, margin: "0px 0px -50px 0px" }}
-                exit={{ opacity: 0, scale: 0.9, filter: "blur(10px)" }}
-                transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-                className="relative group overflow-hidden rounded-xl bg-zinc-900 cursor-pointer break-inside-avoid mb-2 md:mb-4"
-                onClick={() => {
+              <PhotoCard
+                key={image.id || `${activeCategory}-${index}`}
+                image={image}
+                index={index}
+                onSelect={() => {
                   setIsImageLoading(true);
                   setSelectedImageIndex(index);
                 }}
-              >
-                <img
-                  src={image.url}
-                  alt={image.category}
-                  className="w-full h-auto object-cover transition-transform duration-700 group-hover:scale-110"
-                  loading="lazy"
-                  decoding="async"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4 md:p-6">
-                  <span className="text-orange-500 text-xs md:text-sm font-bold uppercase tracking-widest mb-1 md:mb-2">
-                    {image.category}
-                  </span>
-                  <h3 className="text-white text-base md:text-xl font-semibold">
-                    View Project
-                  </h3>
-                </div>
-              </motion.div>
+              />
             ))}
-          </AnimatePresence>
-        </div>
+          </motion.div>
+        </AnimatePresence>
       </div>
 
       {/* Lightbox Portal */}
