@@ -270,6 +270,948 @@ app.post('/api/scan-batch', async (req, res) => {
   }
 });
 
+// Automas SMS Gateway Configuration
+const AUTOMAS_API_KEY = process.env.AUTOMAS_SMS_API_KEY || 'cffadff3d38e92cb6c11c023abf3267a';
+const AUTOMAS_SENDER_ID = process.env.AUTOMAS_SMS_SENDER_ID || '8809617642754';
+const ADMIN_PHONE = process.env.ADMIN_PHONE || '01876915244';
+const AUTOMAS_API_URL = process.env.AUTOMAS_SMS_API_URL || 'https://api.automas.com.bd/smsapiv4';
+
+// In-Memory and Disk-backed Store for Message Logs
+interface InMemoryMessageLog {
+  id: string;
+  recipient_phone: string;
+  recipient_name?: string | null;
+  recipient_role: string;
+  booking_id?: string | null;
+  assignment_id?: string | null;
+  message_type: string;
+  channel: string;
+  scheduled_date: string;
+  message_content: string;
+  status: 'sent' | 'failed' | 'pending';
+  response_data?: any;
+  created_at: string;
+}
+
+const memoryMessageLogs: InMemoryMessageLog[] = [];
+const LOGS_FILE = path.join(process.cwd(), 'data', 'message_logs.json');
+
+// Load stored logs from disk on startup
+try {
+  if (fs.existsSync(LOGS_FILE)) {
+    const rawLogs = fs.readFileSync(LOGS_FILE, 'utf8');
+    const parsedLogs = JSON.parse(rawLogs);
+    if (Array.isArray(parsedLogs)) {
+      memoryMessageLogs.push(...parsedLogs);
+    }
+  }
+} catch (e) {
+  console.warn('[LOG-CACHE] Could not load stored logs from disk:', e);
+}
+
+function persistLogsToDisk() {
+  try {
+    const dir = path.dirname(LOGS_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(LOGS_FILE, JSON.stringify(memoryMessageLogs.slice(0, 500), null, 2), 'utf8');
+  } catch (e) {
+    console.warn('[LOG-CACHE] Could not persist logs to disk:', e);
+  }
+}
+
+async function recordMessageLog(entry: Omit<InMemoryMessageLog, 'id' | 'created_at'>) {
+  const logItem: InMemoryMessageLog = {
+    ...entry,
+    id: `log_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+    created_at: new Date().toISOString()
+  };
+  // Store in memory cache
+  memoryMessageLogs.unshift(logItem);
+  if (memoryMessageLogs.length > 500) {
+    memoryMessageLogs.pop();
+  }
+  // Persist to disk
+  persistLogsToDisk();
+
+  // Attempt to write to Supabase if message_logs table exists
+  try {
+    await supabaseBackend.from('message_logs').insert([entry]);
+  } catch (err: any) {
+    // Expected if table does not exist
+  }
+  return logItem;
+}
+
+// Normalize Bangladeshi phone number for Automas (8801XXXXXXXXX)
+function formatBdPhoneNumber(phone: string | undefined | null): string {
+  if (!phone) return '';
+  // Convert any Bengali numerals (০-৯) to English digits
+  const bnDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+  let cleaned = String(phone).replace(/[০-৯]/g, d => String(bnDigits.indexOf(d)));
+  cleaned = cleaned.replace(/[^\d]/g, '').trim();
+
+  // If starts with 8801 and length is 13 (Standard Bangladeshi international format)
+  if (cleaned.startsWith('8801') && cleaned.length === 13) {
+    return cleaned;
+  }
+  // If starts with 01 and length is 11: prefix 88
+  if (cleaned.startsWith('01') && cleaned.length === 11) {
+    return '88' + cleaned;
+  }
+  // If starts with 1 and length is 10 (omitted leading 0): prefix 880
+  if (cleaned.startsWith('1') && cleaned.length === 10) {
+    return '880' + cleaned;
+  }
+  return cleaned;
+}
+
+// Status code meanings for Automas SMS Gateway
+const AUTOMAS_STATUS_MAP: Record<number, string> = {
+  0: 'Success',
+  101: 'Invalid Message Length',
+  102: 'Sender Not Valid',
+  103: 'Authentication Failed',
+  104: 'Invalid User',
+  105: 'Invalid MSISDN (ভুল বা অকার্যকর ফোন নম্বর)',
+  106: 'Incorrect API Key (ভুল এপিআই কি)',
+  107: 'User Account Suspended',
+  108: 'IP Address Not Allowed',
+  109: 'API Access Not Allowed',
+  110: 'Insufficient Balance (পর্যাপ্ত ব্যালেন্স নেই)'
+};
+
+// Standard Default Message Templates for Automation (<=160 chars)
+let activeTemplates: Record<string, string> = {
+  client_10_days: 'প্রিয় {clientName}, আপনার {eventTitle} ইভেন্টের ১০ দিন বাকি ({eventDate})। কোনো জিজ্ঞাসা বা পরিবর্তন থাকলে কল করুন: 01876915244। - চিত্রবর্ণ',
+  client_1_day: 'প্রিয় {clientName}, কাল {eventDate} আপনার {eventTitle} ইভেন্ট। লোকেশন: {eventLocation}। বকেয়া: ৳{dueAmount}। নির্ধারিত সময়ে টিম উপস্থিত থাকবে। - চিত্রবর্ণ',
+  client_anniversary: 'শুভ বিবাহবার্ষিকী {clientName}! চিত্রবর্ণ পরিবারের পক্ষ থেকে আপনাদের জানাই আন্তরিক ভালোবাসা ও অফুরন্ত শুভেচ্ছা। দাম্পত্য জীবন সুখের হোক। - চিত্রবর্ণ',
+  client_1_month: 'প্রিয় {clientName}, দেখতে দেখতে আপনাদের শুভ বিবাহের ১ মাস পূর্ণ হলো! চিত্রবর্ণ পরিবারের পক্ষ থেকে জানাই আন্তরিক শুভেচ্ছা ও শুভকামনা। - চিত্রবর্ণ',
+  client_6_months: 'প্রিয় {clientName}, দেখতে দেখতে আপনাদের শুভ বিবাহের ৬ মাস পূর্ণ হলো! চিত্রবর্ণ পরিবারের পক্ষ থেকে জানাই অফুরন্ত ভালোবাসা ও শুভকামনা। - চিত্রবর্ণ',
+  worker_1_day: 'ডিউটি অ্যালার্ট: {workerName}, কাল {eventDate} আপনার ইভেন্ট ডিউটি। এখনই চিত্রবর্ণ অফিসে কল দিয়ে জেনে নিন কালকে আপনার কখন শিডিউল: 01876915244। - চিত্রবর্ণ',
+  admin_daily_summary: 'চিত্রবর্ণ আপডেট ({todayDate}): কালকের ইভেন্ট {tomorrowEventsCount}টি, ১০ দিন বাকি {tenDaysEventsCount}টি, অ্যানিভার্সারি {anniversaryCount}টি, ক্রু {crewDutyCount}টি, ১/৬ মাস পূর্তি {milestoneCount}টি।'
+};
+
+function renderTemplate(template: string, vars: Record<string, string | number>, maxLen: number = 160): string {
+  let result = template || '';
+  for (const [key, value] of Object.entries(vars)) {
+    const placeholder = key.startsWith('{') ? key : `{${key}}`;
+    result = result.split(placeholder).join(String(value ?? ''));
+  }
+  result = result.trim();
+  if (maxLen > 0 && result.length > maxLen) {
+    result = result.substring(0, maxLen - 1).trim() + '…';
+  }
+  return result;
+}
+
+// Low-level function to send SMS via Automas API (Guaranteed <= 160 chars)
+async function sendAutomasSms(recipientPhone: string, messageText: string) {
+  const formattedPhone = formatBdPhoneNumber(recipientPhone);
+  if (!formattedPhone || formattedPhone.length !== 13 || !formattedPhone.startsWith('8801')) {
+    throw new Error(`অবৈধ মোবাইল নম্বর: "${recipientPhone}"। অনুগ্রহ করে ১১ ডিজিটের সঠিক নম্বর দিন (যেমন: 01876915244)`);
+  }
+
+  // Strictly enforce 160-character limit
+  let finalMsg = (messageText || '').trim();
+  if (finalMsg.length > 160) {
+    finalMsg = finalMsg.substring(0, 159).trim() + '…';
+  }
+
+  const isUnicode = /[^\u0000-\u007F]/.test(finalMsg);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+
+  try {
+    let resData: any;
+    const rawUrl = AUTOMAS_API_URL.trim();
+
+    // Check if the configured URL contains placeholders (e.g. from Automas documentation template)
+    const hasPlaceholders = /\(APIKEY\)|\{apikey\}|\(msisdn\)|\(CONTACT NUMBER\)|\(Message Content\)|\(smstext\)/i.test(rawUrl);
+
+    if (hasPlaceholders) {
+      let builtUrl = rawUrl;
+      builtUrl = builtUrl.replace(/\(APIKEY\)|\{apikey\}|\{api_key\}/gi, AUTOMAS_API_KEY);
+      builtUrl = builtUrl.replace(/\(Approved Sender ID\)|\(sender\)|\{sender\}|\{senderid\}/gi, AUTOMAS_SENDER_ID);
+      builtUrl = builtUrl.replace(/\(CONTACT NUMBER\)|\(msisdn\)|\{msisdn\}|\{contacts\}/gi, formattedPhone);
+      builtUrl = builtUrl.replace(/\(Message Content\)|\(smstext\)|\{smstext\}|\{msg\}/gi, encodeURIComponent(finalMsg));
+      if (isUnicode && !builtUrl.includes('type=')) {
+        builtUrl += '&type=unicode';
+      }
+
+      console.log(`[SMS-GATEWAY] Sending via Automas parameterized URL to ${formattedPhone} (${finalMsg.length} chars)`);
+      const response = await fetch(builtUrl, {
+        method: 'GET',
+        headers: { 'Accept': 'application/json' },
+        signal: controller.signal
+      });
+
+      resData = await response.json().catch(async () => {
+        const text = await response.text();
+        return { raw: text };
+      });
+
+      if (!response.ok) {
+        throw new Error(`Automas HTTP ${response.status}: ${JSON.stringify(resData)}`);
+      }
+    } else if (rawUrl.includes('smsapiv3')) {
+      // Automas v3 GET endpoint
+      let v3Url = `https://api.automas.com.bd/smsapiv3?apikey=${encodeURIComponent(AUTOMAS_API_KEY)}&sender=${encodeURIComponent(AUTOMAS_SENDER_ID)}&msisdn=${encodeURIComponent(formattedPhone)}&smstext=${encodeURIComponent(finalMsg)}`;
+      if (isUnicode) {
+        v3Url += '&type=unicode';
+      }
+
+      console.log(`[SMS-GATEWAY] Sending via Automas v3 GET to ${formattedPhone} (${finalMsg.length} chars)`);
+      const response = await fetch(v3Url, {
+        method: 'GET',
+        headers: { 'Accept': 'application/json' },
+        signal: controller.signal
+      });
+
+      resData = await response.json().catch(async () => {
+        const text = await response.text();
+        return { raw: text };
+      });
+
+      if (!response.ok) {
+        throw new Error(`Automas HTTP ${response.status}: ${JSON.stringify(resData)}`);
+      }
+    } else {
+      // Automas v4 JSON endpoint
+      const payload = {
+        api_key: AUTOMAS_API_KEY,
+        senderid: AUTOMAS_SENDER_ID,
+        type: isUnicode ? 'unicode' : 'text',
+        scheduledDateTime: '',
+        msg: finalMsg,
+        contacts: formattedPhone
+      };
+
+      console.log(`[SMS-GATEWAY] Sending via Automas v4 JSON to ${formattedPhone} (${finalMsg.length} chars)`);
+      const response = await fetch(rawUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify(payload),
+        signal: controller.signal
+      });
+
+      resData = await response.json().catch(async () => {
+        const text = await response.text();
+        return { raw: text };
+      });
+
+      if (!response.ok) {
+        throw new Error(`Automas HTTP ${response.status}: ${JSON.stringify(resData)}`);
+      }
+    }
+
+    console.log('[SMS-GATEWAY-RES]', JSON.stringify(resData));
+
+    // Thoroughly inspect Automas response for errors
+    const items = Array.isArray(resData)
+      ? resData
+      : (Array.isArray(resData?.response) ? resData.response : (resData?.status !== undefined ? [resData] : []));
+
+    if (!items || items.length === 0) {
+      if (resData?.error || resData?.message) {
+        throw new Error(`Automas SMS Error: ${resData.error || resData.message}`);
+      }
+      throw new Error(`Automas Gateway Response Error: ${JSON.stringify(resData)}`);
+    }
+
+    for (const item of items) {
+      if (!item) continue;
+      const statusCode = Number(item.status);
+      if (statusCode !== 0) {
+        const errorDesc = AUTOMAS_STATUS_MAP[statusCode] || `Error Code ${statusCode}`;
+        throw new Error(`Automas SMS Gateway Error: ${errorDesc} (Code ${statusCode})`);
+      }
+    }
+
+    return resData;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+// API Route: Send Single SMS (Used by UI manual triggers or custom SMS)
+app.post('/api/sms/send', async (req, res) => {
+  try {
+    const targetPhone = req.body.phone || req.body.recipientPhone;
+    const { message, bookingId, assignmentId, recipientName, recipientRole, messageType, channel } = req.body;
+    if (!targetPhone || !message) {
+      return res.status(400).json({ error: 'Phone number and message are required' });
+    }
+
+    const formattedPhone = formatBdPhoneNumber(targetPhone);
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    let sendResult: any;
+    let status: 'sent' | 'failed' = 'sent';
+    let errorMessage: string | null = null;
+
+    try {
+      sendResult = await sendAutomasSms(formattedPhone, message);
+      console.log(`[SMS-SUCCESS] SMS sent successfully to ${formattedPhone}`);
+    } catch (err: any) {
+      status = 'failed';
+      errorMessage = err?.message || 'SMS send failure';
+      console.error(`[SMS-ERROR] Failed to send SMS to ${formattedPhone}:`, errorMessage);
+    }
+
+    // Always log with memory cache fallback
+    try {
+      await recordMessageLog({
+        recipient_phone: formattedPhone,
+        recipient_name: recipientName || null,
+        recipient_role: recipientRole || 'client',
+        booking_id: bookingId ? String(bookingId) : null,
+        assignment_id: assignmentId ? String(assignmentId) : null,
+        message_type: messageType || 'custom_sms',
+        channel: channel || 'sms',
+        scheduled_date: todayStr,
+        message_content: message,
+        status: status,
+        response_data: sendResult || { error: errorMessage }
+      });
+    } catch (dbErr) {
+      console.warn('[DB-LOG-WARN] Failed to write message log:', dbErr);
+    }
+
+    if (status === 'failed') {
+      return res.status(500).json({ success: false, error: errorMessage });
+    }
+
+    return res.json({ success: true, data: sendResult, phone: formattedPhone });
+  } catch (error: any) {
+    console.error('API /api/sms/send uncaught error:', error);
+    return res.status(500).json({ success: false, error: error.message || 'Internal server error' });
+  }
+});
+
+// API Routes: Get and Update Message Templates
+app.get('/api/automation/templates', async (req, res) => {
+  try {
+    // Try fetching custom templates from Supabase if available
+    try {
+      const { data, error } = await supabaseBackend
+        .from('message_templates')
+        .select('*');
+      if (!error && Array.isArray(data) && data.length > 0) {
+        data.forEach((t: any) => {
+          if (t.id && t.template_text) {
+            activeTemplates[t.id] = t.template_text;
+          }
+        });
+      }
+    } catch (dbErr) {
+      console.warn('[TEMPLATES-FETCH-FALLBACK] Using in-memory templates:', dbErr);
+    }
+    return res.json({ success: true, templates: activeTemplates });
+  } catch (e: any) {
+    return res.status(500).json({ success: false, error: e.message });
+  }
+});
+
+app.post('/api/automation/templates', async (req, res) => {
+  try {
+    const { templates, templateId, templateText } = req.body;
+    if (templates && typeof templates === 'object') {
+      Object.assign(activeTemplates, templates);
+    } else if (templateId && templateText) {
+      activeTemplates[templateId] = templateText;
+    } else {
+      return res.status(400).json({ error: 'Valid templates or templateId and templateText are required' });
+    }
+
+    // Try persisting to Supabase if table exists
+    try {
+      if (templateId && templateText) {
+        await supabaseBackend
+          .from('message_templates')
+          .upsert({
+            id: templateId,
+            template_text: templateText,
+            updated_at: new Date().toISOString()
+          });
+      } else if (templates) {
+        for (const [key, text] of Object.entries(templates)) {
+          await supabaseBackend
+            .from('message_templates')
+            .upsert({
+              id: key,
+              template_text: text,
+              updated_at: new Date().toISOString()
+            });
+        }
+      }
+    } catch (dbErr) {
+      console.warn('[TEMPLATES-SAVE-FALLBACK] Saved to in-memory template store:', dbErr);
+    }
+
+    return res.json({ success: true, templates: activeTemplates });
+  } catch (e: any) {
+    return res.status(500).json({ success: false, error: e.message });
+  }
+});
+
+// Helper for automated daily background processing
+async function runDailyAutomationJob() {
+  const todayStr = new Date().toISOString().split('T')[0];
+  console.log(`[CRON] >>> Running Chitroborno Daily Automation for ${todayStr} <<<`);
+
+  try {
+    // 1. Fetch bookings
+    const { data: bookingsData, error: bError } = await supabaseBackend
+      .from('bookings')
+      .select('*');
+    if (bError) {
+      console.error('[CRON-ERROR] Failed to load bookings:', bError);
+      return { success: false, error: bError.message };
+    }
+
+    // 2. Fetch assignments
+    const { data: assignsData } = await supabaseBackend
+      .from('assignments')
+      .select('*');
+
+    // 3. Fetch worker profiles
+    const { data: profilesData } = await supabaseBackend
+      .from('profiles')
+      .select('*');
+
+    const usersMap = new Map((profilesData || []).map((p: any) => [String(p.id), p]));
+
+    let sentCount = 0;
+    let skippedCount = 0;
+    let failedCount = 0;
+
+    let tomorrowEventsCount = 0;
+    let tenDaysEventsCount = 0;
+    let anniversaryCount = 0;
+    let oneMonthCount = 0;
+    let sixMonthCount = 0;
+    let crewDutyCount = 0;
+
+    // Helper to calculate days diff
+    const getDaysDiff = (targetStr: string) => {
+      const base = new Date();
+      base.setHours(0, 0, 0, 0);
+      const target = new Date(targetStr);
+      target.setHours(0, 0, 0, 0);
+      return Math.round((target.getTime() - base.getTime()) / (1000 * 60 * 60 * 24));
+    };
+
+    const isAnniversary = (eventStr: string) => {
+      const e = new Date(eventStr);
+      const now = new Date();
+      return e.getFullYear() < now.getFullYear() && e.getMonth() === now.getMonth() && e.getDate() === now.getDate();
+    };
+
+    const isMonthsAfter = (eventStr: string, targetMonths: number) => {
+      if (!eventStr) return false;
+      const e = new Date(eventStr);
+      if (isNaN(e.getTime())) return false;
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+      if (e.getTime() >= now.getTime()) return false;
+      const yearDiff = now.getFullYear() - e.getFullYear();
+      const monthDiff = (yearDiff * 12) + (now.getMonth() - e.getMonth());
+      if (monthDiff !== targetMonths) return false;
+      const eDay = e.getDate();
+      const nowDay = now.getDate();
+      if (eDay === nowDay) return true;
+      const daysInCurrentMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      if (eDay > daysInCurrentMonth && nowDay === daysInCurrentMonth) return true;
+      return false;
+    };
+
+    // Helper: Check if already sent today
+    const wasAlreadySent = async (phone: string, msgType: string, bId?: string, aId?: string) => {
+      // 1. Check in-memory logs first
+      const memHit = memoryMessageLogs.find(l => 
+        l.recipient_phone === phone &&
+        l.message_type === msgType &&
+        l.scheduled_date === todayStr &&
+        l.status === 'sent' &&
+        (!bId || String(l.booking_id) === String(bId)) &&
+        (!aId || String(l.assignment_id) === String(aId))
+      );
+      if (memHit) return true;
+
+      // 2. Check Supabase table
+      try {
+        let q = supabaseBackend
+          .from('message_logs')
+          .select('id')
+          .eq('recipient_phone', phone)
+          .eq('message_type', msgType)
+          .eq('scheduled_date', todayStr)
+          .eq('status', 'sent');
+
+        if (bId) q = q.eq('booking_id', String(bId));
+        if (aId) q = q.eq('assignment_id', String(aId));
+
+        const { data } = await q.limit(1);
+        return Boolean(data && data.length > 0);
+      } catch {
+        return false;
+      }
+    };
+
+    // Process Client Bookings
+    for (const b of (bookingsData || [])) {
+      const clientPhone = formatBdPhoneNumber(b.client_phone);
+      const clientName = b.client_name || b.bride_name || b.groom_name || 'Client';
+      const dueAmount = b.due_amount || Math.max(0, (b.total_price || 0) - (b.advance_payment || 0) - (Number(b.paid_amount) || 0));
+
+      const eventDates = [
+        { date: b.wedding_date, title: `${b.package_name || 'Wedding'} (Wedding)` },
+        { date: b.booking_date, title: `${b.package_name || 'Event'} Coverage` },
+        { date: b.holud_date, title: `${b.package_name || 'Event'} (Gaye Holud)` },
+        { date: b.reception_date, title: `${b.package_name || 'Event'} (Reception)` },
+        { date: b.other_event_date, title: `${b.package_name || 'Special'} Event` },
+      ].filter(d => Boolean(d.date));
+
+      for (const ed of eventDates) {
+        if (!ed.date) continue;
+        const days = getDaysDiff(ed.date);
+
+        // 10 Days Reminder
+        if (days === 10) {
+          tenDaysEventsCount++;
+          if (clientPhone) {
+            const already = await wasAlreadySent(clientPhone, 'client_10_days', b.id);
+            if (already) {
+              skippedCount++;
+            } else {
+              const text = renderTemplate(activeTemplates.client_10_days, {
+                clientName,
+                eventTitle: ed.title,
+                eventDate: ed.date
+              });
+              try {
+                const res = await sendAutomasSms(clientPhone, text);
+                await recordMessageLog({
+                  recipient_phone: clientPhone,
+                  recipient_name: clientName,
+                  recipient_role: 'client',
+                  booking_id: String(b.id),
+                  message_type: 'client_10_days',
+                  channel: 'sms',
+                  scheduled_date: todayStr,
+                  message_content: text,
+                  status: 'sent',
+                  response_data: res
+                });
+                sentCount++;
+              } catch (e: any) {
+                failedCount++;
+                console.error(`[CRON-SMS-FAIL] 10-day reminder to ${clientPhone}:`, e.message);
+              }
+            }
+          }
+        }
+
+        // 1 Day Reminder (Tomorrow)
+        if (days === 1) {
+          tomorrowEventsCount++;
+          if (clientPhone) {
+            const already = await wasAlreadySent(clientPhone, 'client_1_day', b.id);
+            if (already) {
+              skippedCount++;
+            } else {
+              const text = renderTemplate(activeTemplates.client_1_day, {
+                clientName,
+                eventTitle: ed.title,
+                eventDate: ed.date,
+                eventLocation: b.event_location || 'Dhaka',
+                dueAmount: Number(dueAmount).toLocaleString()
+              });
+              try {
+                const res = await sendAutomasSms(clientPhone, text);
+                await recordMessageLog({
+                  recipient_phone: clientPhone,
+                  recipient_name: clientName,
+                  recipient_role: 'client',
+                  booking_id: String(b.id),
+                  message_type: 'client_1_day',
+                  channel: 'sms',
+                  scheduled_date: todayStr,
+                  message_content: text,
+                  status: 'sent',
+                  response_data: res
+                });
+                sentCount++;
+              } catch (e: any) {
+                failedCount++;
+                console.error(`[CRON-SMS-FAIL] 1-day reminder to ${clientPhone}:`, e.message);
+              }
+            }
+          }
+        }
+
+        // Anniversary Wish
+        if (isAnniversary(ed.date)) {
+          anniversaryCount++;
+          if (clientPhone) {
+            const already = await wasAlreadySent(clientPhone, 'client_anniversary', b.id);
+            if (already) {
+              skippedCount++;
+            } else {
+              const text = renderTemplate(activeTemplates.client_anniversary, {
+                clientName
+              });
+              try {
+                const res = await sendAutomasSms(clientPhone, text);
+                await recordMessageLog({
+                  recipient_phone: clientPhone,
+                  recipient_name: clientName,
+                  recipient_role: 'client',
+                  booking_id: String(b.id),
+                  message_type: 'client_anniversary',
+                  channel: 'sms',
+                  scheduled_date: todayStr,
+                  message_content: text,
+                  status: 'sent',
+                  response_data: res
+                });
+                sentCount++;
+              } catch (e: any) {
+                failedCount++;
+                console.error(`[CRON-SMS-FAIL] Anniversary wish to ${clientPhone}:`, e.message);
+              }
+            }
+          }
+        }
+      }
+
+      // Milestone Wishes (1-Month & 6-Months): Strictly for Wedding date, and only for events held from July 2026 onwards (>= '2026-07-01')
+      const weddingDate = b.wedding_date || (b.event_type === 'wedding' ? b.booking_date : null);
+      if (weddingDate && weddingDate >= '2026-07-01' && clientPhone) {
+        // 1-Month Milestone Wish
+        if (isMonthsAfter(weddingDate, 1)) {
+          oneMonthCount++;
+          const already = await wasAlreadySent(clientPhone, 'client_1_month', b.id);
+          if (already) {
+            skippedCount++;
+          } else {
+            const text = renderTemplate(activeTemplates.client_1_month, {
+              clientName,
+              eventTitle: 'শুভ বিবাহ'
+            });
+            try {
+              const res = await sendAutomasSms(clientPhone, text);
+              await recordMessageLog({
+                recipient_phone: clientPhone,
+                recipient_name: clientName,
+                recipient_role: 'client',
+                booking_id: String(b.id),
+                message_type: 'client_1_month',
+                channel: 'sms',
+                scheduled_date: todayStr,
+                message_content: text,
+                status: 'sent',
+                response_data: res
+              });
+              sentCount++;
+            } catch (e: any) {
+              failedCount++;
+              console.error(`[CRON-SMS-FAIL] 1-month wish to ${clientPhone}:`, e.message);
+            }
+          }
+        }
+
+        // 6-Month Milestone Wish
+        if (isMonthsAfter(weddingDate, 6)) {
+          sixMonthCount++;
+          const already = await wasAlreadySent(clientPhone, 'client_6_months', b.id);
+          if (already) {
+            skippedCount++;
+          } else {
+            const text = renderTemplate(activeTemplates.client_6_months, {
+              clientName,
+              eventTitle: 'শুভ বিবাহ'
+            });
+            try {
+              const res = await sendAutomasSms(clientPhone, text);
+              await recordMessageLog({
+                recipient_phone: clientPhone,
+                recipient_name: clientName,
+                recipient_role: 'client',
+                booking_id: String(b.id),
+                message_type: 'client_6_months',
+                channel: 'sms',
+                scheduled_date: todayStr,
+                message_content: text,
+                status: 'sent',
+                response_data: res
+              });
+              sentCount++;
+            } catch (e: any) {
+              failedCount++;
+              console.error(`[CRON-SMS-FAIL] 6-month wish to ${clientPhone}:`, e.message);
+            }
+          }
+        }
+      }
+    }
+
+    // Process Crew Duty Assignments
+    for (const a of (assignsData || [])) {
+      const scheduleDates = (Array.isArray(a.event_schedule) && a.event_schedule.length > 0)
+        ? a.event_schedule.map((s: any) => s.date)
+        : [a.event_date];
+
+      const workerProfile = usersMap.get(String(a.worker_id));
+      const workerPhone = workerProfile ? formatBdPhoneNumber(workerProfile.phone) : null;
+      const workerName = workerProfile?.name || 'Photographer/Cinematographer';
+
+      for (const sDate of scheduleDates) {
+        if (!sDate) continue;
+        const days = getDaysDiff(sDate);
+        if (days === 1) {
+          crewDutyCount++;
+          if (workerPhone) {
+            const already = await wasAlreadySent(workerPhone, 'worker_1_day', undefined, a.id);
+            if (already) {
+              skippedCount++;
+            } else {
+              const text = renderTemplate(activeTemplates.worker_1_day, {
+                workerName,
+                eventDate: sDate,
+                eventTitle: a.event_title || 'Coverage',
+                eventLocation: a.event_location || 'লোকেশন'
+              });
+              try {
+                const res = await sendAutomasSms(workerPhone, text);
+                await recordMessageLog({
+                  recipient_phone: workerPhone,
+                  recipient_name: workerName,
+                  recipient_role: 'worker',
+                  assignment_id: String(a.id),
+                  booking_id: a.booking_id ? String(a.booking_id) : null,
+                  message_type: 'worker_1_day',
+                  channel: 'sms',
+                  scheduled_date: todayStr,
+                  message_content: text,
+                  status: 'sent',
+                  response_data: res
+                });
+                sentCount++;
+              } catch (e: any) {
+                failedCount++;
+                console.error(`[CRON-SMS-FAIL] Worker duty alert to ${workerPhone}:`, e.message);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Send Admin Daily Summary ONLY IF there are actual updates (Client rule: kono update thakle admin er kase jabe, noile na)
+    const milestoneTotal = oneMonthCount + sixMonthCount;
+    const totalUpdatesToday = tomorrowEventsCount + tenDaysEventsCount + anniversaryCount + crewDutyCount + milestoneTotal;
+    const adminProfile = (profilesData || []).find((p: any) => p.role === 'admin' && p.phone);
+    const targetAdminPhone = adminProfile?.phone || ADMIN_PHONE;
+    const adminFormattedPhone = formatBdPhoneNumber(targetAdminPhone);
+
+    let adminSummarySent = false;
+
+    if (totalUpdatesToday === 0) {
+      console.log(`[CRON-ADMIN] No updates scheduled today (${todayStr}) - Admin summary SMS strictly skipped.`);
+    } else if (adminFormattedPhone) {
+      const summaryAlready = await wasAlreadySent(adminFormattedPhone, 'admin_daily_summary');
+      if (!summaryAlready) {
+        const summaryText = renderTemplate(activeTemplates.admin_daily_summary, {
+          todayDate: todayStr,
+          tomorrowEventsCount,
+          tenDaysEventsCount,
+          anniversaryCount,
+          crewDutyCount,
+          milestoneCount: milestoneTotal
+        });
+        try {
+          const adminRes = await sendAutomasSms(adminFormattedPhone, summaryText);
+          await recordMessageLog({
+            recipient_phone: adminFormattedPhone,
+            recipient_name: adminProfile?.name || 'Admin',
+            recipient_role: 'admin',
+            message_type: 'admin_daily_summary',
+            channel: 'sms',
+            scheduled_date: todayStr,
+            message_content: summaryText,
+            status: 'sent',
+            response_data: adminRes
+          });
+          sentCount++;
+          adminSummarySent = true;
+          console.log(`[CRON-ADMIN] Sent daily summary to Admin (${adminFormattedPhone}) with ${totalUpdatesToday} updates.`);
+        } catch (adminErr: any) {
+          console.error('[CRON-ADMIN-FAIL] Failed to send admin summary:', adminErr.message);
+        }
+      } else {
+        console.log(`[CRON-ADMIN] Admin summary already sent today for ${todayStr}`);
+      }
+    }
+
+    if (totalUpdatesToday === 0) {
+      console.log(`[CRON-INFO] Daily automation check completed: 0 updates scheduled for today (${todayStr}). No messages sent.`);
+    } else {
+      console.log(`[CRON-COMPLETE] Automation finished: Sent: ${sentCount}, Skipped: ${skippedCount}, Failed: ${failedCount}`);
+    }
+    return {
+      success: true,
+      sentCount,
+      skippedCount,
+      failedCount,
+      totalUpdatesToday,
+      adminSummarySent,
+      stats: {
+        tomorrowEventsCount,
+        tenDaysEventsCount,
+        anniversaryCount,
+        crewDutyCount
+      }
+    };
+  } catch (globalErr: any) {
+    console.error('[CRON-FATAL] Automation job crashed:', globalErr);
+    return { success: false, error: globalErr.message };
+  }
+}
+
+// API Route: Trigger Daily Automation Now (from Admin UI button or cron webhook)
+app.post('/api/automation/run-daily', async (req, res) => {
+  try {
+    console.log('[API] Manual daily automation triggered from Admin UI');
+    const result = await runDailyAutomationJob();
+    return res.json(result);
+  } catch (error: any) {
+    return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// API Route: Automation Status & Today Summary
+app.get('/api/automation/status', async (req, res) => {
+  try {
+    const todayStr = new Date().toISOString().split('T')[0];
+    let dbLogs: any[] = [];
+    let dbError: string | null = null;
+
+    try {
+      const { data, error } = await supabaseBackend
+        .from('message_logs')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(500);
+      if (error) {
+        dbError = error.message;
+      } else if (data) {
+        dbLogs = data;
+      }
+    } catch (e: any) {
+      dbError = e.message;
+    }
+
+    // Combine Supabase logs and in-memory fallback logs
+    const existingIds = new Set(dbLogs.map(l => String(l.id)));
+    const memoryFiltered = memoryMessageLogs.filter(l => !existingIds.has(String(l.id)));
+    const combinedLogs = [...dbLogs, ...memoryFiltered].sort((a, b) => {
+      const timeA = new Date(a.created_at || a.scheduled_date || 0).getTime();
+      const timeB = new Date(b.created_at || b.scheduled_date || 0).getTime();
+      return timeB - timeA;
+    });
+
+    // Compute detailed Automas SMS stats
+    const smsLogs = combinedLogs.filter(l => (l.channel || 'sms') === 'sms');
+    const sentSmsLogs = smsLogs.filter(l => l.status === 'sent');
+    const failedSmsLogs = smsLogs.filter(l => l.status === 'failed');
+
+    const isTodayLog = (l: any) => {
+      if (l.scheduled_date === todayStr) return true;
+      if (l.created_at && String(l.created_at).startsWith(todayStr)) return true;
+      return false;
+    };
+
+    const todaySentLogs = sentSmsLogs.filter(isTodayLog);
+    const todayFailedLogs = failedSmsLogs.filter(isTodayLog);
+
+    // Grouping by message type for breakdown
+    const byType: Record<string, number> = {};
+    sentSmsLogs.forEach(l => {
+      const type = l.message_type || 'other';
+      byType[type] = (byType[type] || 0) + 1;
+    });
+
+    const automasStats = {
+      totalSent: sentSmsLogs.length,
+      todaySent: todaySentLogs.length,
+      todayFailed: todayFailedLogs.length,
+      totalFailed: failedSmsLogs.length,
+      lastSent: sentSmsLogs.length > 0 ? sentSmsLogs[0] : null,
+      byType,
+      gateway: {
+        name: 'Automas SMS Gateway',
+        status: 'active',
+        senderId: AUTOMAS_SENDER_ID
+      }
+    };
+
+    return res.json({
+      today: todayStr,
+      logsCount: combinedLogs.length,
+      logs: combinedLogs,
+      automasStats,
+      dbStatus: dbError ? 'using_memory_cache' : 'connected',
+      error: null
+    });
+  } catch (e: any) {
+    return res.status(500).json({ error: e.message });
+  }
+});
+
+// API Route: Clear all message logs
+app.delete('/api/automation/logs', async (req, res) => {
+  try {
+    memoryMessageLogs.length = 0;
+    persistLogsToDisk();
+    if (supabaseBackend) {
+      await supabaseBackend.from('message_logs').delete().neq('id', 0);
+    }
+    return res.json({ success: true, message: 'All message logs cleared' });
+  } catch (e: any) {
+    console.error('Error clearing logs:', e);
+    return res.status(500).json({ success: false, error: e.message });
+  }
+});
+
+// Setup In-Server Daily Scheduler (Runs automatically at 09:00 AM BD Time, and periodically)
+let lastRunDate = '';
+function startAutomationScheduler() {
+  console.log('[SCHEDULER] Daily Automation Scheduler initialized (checks every 15 minutes)');
+  
+  const checkAndRun = async () => {
+    // Bangladesh is UTC+6
+    const now = new Date();
+    const bdHour = (now.getUTCHours() + 6) % 24;
+    const todayStr = now.toISOString().split('T')[0];
+
+    // Trigger around 09:00 - 11:00 AM BD Time if not run today
+    if (bdHour >= 9 && lastRunDate !== todayStr) {
+      console.log(`[SCHEDULER] Triggering scheduled automation for date ${todayStr} (BD Hour: ${bdHour})`);
+      lastRunDate = todayStr;
+      await runDailyAutomationJob();
+    }
+  };
+
+  // Run initial check after 15 seconds
+  setTimeout(checkAndRun, 15000);
+  // Check every 15 minutes
+  setInterval(checkAndRun, 15 * 60 * 1000);
+}
+
 // Vite middleware
 async function startServer() {
   console.log('--- STARTING SERVER ---');
@@ -294,6 +1236,8 @@ async function startServer() {
 
     app.listen(PORT, "0.0.0.0", () => {
       console.log(`READY: Server running on http://localhost:${PORT}`);
+      // Start background automation scheduler
+      startAutomationScheduler();
       // Start heavy background initialization
       initNativeModules().then(success => {
         if (success) loadModels();

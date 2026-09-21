@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { User, BookingData, UserRole, WorkerAssignment } from '../types';
+import { User, BookingData, UserRole, WorkerAssignment, MessageLog, MessageTemplate } from '../types';
 
 // Helper to race a promise with a timeout
 const withTimeout = <T>(promise: Promise<T>, timeoutMs: number, fallbackValue: T): Promise<T> => {
@@ -10,6 +10,22 @@ const withTimeout = <T>(promise: Promise<T>, timeoutMs: number, fallbackValue: T
 };
 
 // Helper to map DB snake_case to App camelCase
+const mapMessageLog = (l: any): MessageLog => ({
+  id: String(l.id),
+  recipientPhone: l.recipient_phone,
+  recipientName: l.recipient_name || '',
+  recipientRole: l.recipient_role || 'client',
+  bookingId: l.booking_id ? String(l.booking_id) : undefined,
+  assignmentId: l.assignment_id ? String(l.assignment_id) : undefined,
+  messageType: l.message_type,
+  channel: l.channel || 'sms',
+  scheduledDate: l.scheduled_date || '',
+  messageContent: l.message_content || '',
+  status: l.status || 'pending',
+  responseData: l.response_data,
+  createdAt: l.created_at || new Date().toISOString()
+});
+
 const mapProfile = (p: any): User => ({
   id: p.id,
   name: p.name,
@@ -709,6 +725,128 @@ export const StorageService = {
     }
 
     return true;
+  },
+
+  // --- Message Logs & Automation ---
+  fetchMessageLogs: async (limitCount = 100): Promise<MessageLog[]> => {
+    try {
+      const { data, error } = await supabase
+        .from('message_logs')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(limitCount);
+      if (error) {
+        console.warn('Could not fetch message_logs:', error.message);
+        return [];
+      }
+      return (data || []).map(mapMessageLog);
+    } catch (e) {
+      console.warn('fetchMessageLogs error:', e);
+      return [];
+    }
+  },
+
+  saveMessageLog: async (log: Omit<MessageLog, 'id' | 'createdAt'>): Promise<MessageLog | null> => {
+    try {
+      const payload = {
+        recipient_phone: log.recipientPhone,
+        recipient_name: log.recipientName,
+        recipient_role: log.recipientRole,
+        booking_id: log.bookingId ? String(log.bookingId) : null,
+        assignment_id: log.assignmentId ? String(log.assignmentId) : null,
+        message_type: log.messageType,
+        channel: log.channel,
+        scheduled_date: log.scheduledDate,
+        message_content: log.messageContent,
+        status: log.status,
+        response_data: log.responseData || null
+      };
+
+      const { data, error } = await supabase
+        .from('message_logs')
+        .insert([payload])
+        .select();
+
+      if (error) {
+        console.warn('saveMessageLog error:', error.message);
+        return null;
+      }
+      return data && data[0] ? mapMessageLog(data[0]) : null;
+    } catch (e) {
+      console.warn('saveMessageLog exception:', e);
+      return null;
+    }
+  },
+
+  // Check if a message was already sent for a given date and booking/assignment
+  hasMessageBeenSentToday: async (
+    recipientPhone: string,
+    messageType: string,
+    scheduledDate: string,
+    bookingId?: string,
+    assignmentId?: string
+  ): Promise<boolean> => {
+    try {
+      let query = supabase
+        .from('message_logs')
+        .select('id, status')
+        .eq('recipient_phone', recipientPhone)
+        .eq('message_type', messageType)
+        .eq('scheduled_date', scheduledDate)
+        .eq('status', 'sent');
+
+      if (bookingId) query = query.eq('booking_id', String(bookingId));
+      if (assignmentId) query = query.eq('assignment_id', String(assignmentId));
+
+      const { data, error } = await query.limit(1);
+      if (error) return false;
+      return (data && data.length > 0);
+    } catch {
+      return false;
+    }
+  },
+
+  // --- Message Templates ---
+  fetchMessageTemplates: async (): Promise<MessageTemplate[]> => {
+    try {
+      const { data, error } = await supabase
+        .from('message_templates')
+        .select('*');
+      if (error || !data || data.length === 0) {
+        return [];
+      }
+      return data.map((t: any) => ({
+        id: t.id,
+        title: t.title,
+        category: t.category,
+        channel: t.channel || 'sms',
+        templateText: t.template_text,
+        variables: Array.isArray(t.variables) ? t.variables : [],
+        updatedAt: t.updated_at
+      }));
+    } catch {
+      return [];
+    }
+  },
+
+  saveMessageTemplate: async (template: MessageTemplate): Promise<boolean> => {
+    try {
+      const payload = {
+        id: template.id,
+        title: template.title,
+        category: template.category,
+        channel: template.channel,
+        template_text: template.templateText,
+        variables: template.variables,
+        updated_at: new Date().toISOString()
+      };
+      const { error } = await supabase
+        .from('message_templates')
+        .upsert(payload);
+      return !error;
+    } catch {
+      return false;
+    }
   },
 
   initialize: async () => {

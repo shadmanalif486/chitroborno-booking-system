@@ -98,3 +98,63 @@ export interface PaymentRecord {
   date: string;
   note: string;
 }
+
+export type MessageChannel = 'sms' | 'whatsapp';
+export type MessageType = 
+  | 'client_10_days' 
+  | 'client_1_day' 
+  | 'client_anniversary' 
+  | 'client_1_month'
+  | 'client_6_months'
+  | 'worker_1_day' 
+  | 'admin_daily_summary' 
+  | 'custom_sms' 
+  | 'whatsapp_click';
+
+export interface MessageLog {
+  id: string;
+  recipientPhone: string;
+  recipientName: string;
+  recipientRole: 'client' | 'worker' | 'admin';
+  bookingId?: string;
+  assignmentId?: string;
+  messageType: MessageType;
+  channel: MessageChannel;
+  scheduledDate: string; // YYYY-MM-DD
+  messageContent: string;
+  status: 'sent' | 'failed' | 'clicked' | 'pending';
+  responseData?: any;
+  createdAt: string;
+}
+
+export interface MessageTemplate {
+  id: string;
+  title: string;
+  category: 'client' | 'worker' | 'admin';
+  channel: MessageChannel;
+  templateText: string;
+  variables: string[];
+  updatedAt?: string;
+}
+
+export interface AutomationQueueItem {
+  id: string;
+  type: MessageType;
+  channel: MessageChannel;
+  targetDate: string; // Event or trigger date
+  daysDiff: number; // e.g. 10, 1, 0, or 365
+  recipientPhone: string;
+  recipientName: string;
+  recipientRole: 'client' | 'worker' | 'admin';
+  bookingId?: string;
+  assignmentId?: string;
+  eventTitle: string;
+  eventDate: string;
+  eventLocation?: string;
+  timeSlot?: string;
+  dueAmount?: number;
+  messageDraft: string;
+  whatsappUrl?: string;
+  isAlreadySentToday: boolean;
+  lastSentAt?: string;
+}
