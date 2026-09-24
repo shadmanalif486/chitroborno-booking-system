@@ -1,1 +1,1152 @@
-[]
+[
+  {
+    "recipient_phone": "8801779491166",
+    "recipient_name": "Test Client",
+    "recipient_role": "client",
+    "booking_id": null,
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Test Client, যোগাযোগ করুন 01779491166 বা WhatsApp: 01779491166",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882965,
+          "msisdn": "8801779491166"
+        }
+      ]
+    },
+    "id": "log_1790239942354_uild5lhud",
+    "created_at": "2026-09-24T08:52:22.354Z"
+  },
+  {
+    "recipient_phone": "8801914898738",
+    "recipient_name": "Riad",
+    "recipient_role": "client",
+    "booking_id": "8a41c106-796c-4b01-a3cf-a755bb5a74e0",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Riad, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882676,
+          "msisdn": "8801914898738"
+        }
+      ]
+    },
+    "id": "log_1790239766672_0jmi5rbl3",
+    "created_at": "2026-09-24T08:49:26.672Z"
+  },
+  {
+    "recipient_phone": "8801938564334",
+    "recipient_name": "Afrin Onny",
+    "recipient_role": "client",
+    "booking_id": "6bf92bdf-417a-4396-81f8-d9c6d9c04d0f",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Afrin Onny, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882675,
+          "msisdn": "8801938564334"
+        }
+      ]
+    },
+    "id": "log_1790239766306_k0q0nj4bk",
+    "created_at": "2026-09-24T08:49:26.306Z"
+  },
+  {
+    "recipient_phone": "8801786653338",
+    "recipient_name": "Mehedin Hasan",
+    "recipient_role": "client",
+    "booking_id": "5486008f-6bcd-47eb-8679-0d78b64749cb",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Mehedin Hasan, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882674,
+          "msisdn": "8801786653338"
+        }
+      ]
+    },
+    "id": "log_1790239765947_taq1jnyww",
+    "created_at": "2026-09-24T08:49:25.947Z"
+  },
+  {
+    "recipient_phone": "8801912468110",
+    "recipient_name": "Alif Ibn Touhid",
+    "recipient_role": "client",
+    "booking_id": "8980a9e5-b4f4-45f9-8af9-863eceac5961",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Alif Ibn Touhid, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882673,
+          "msisdn": "8801912468110"
+        }
+      ]
+    },
+    "id": "log_1790239765597_m5crkqtrb",
+    "created_at": "2026-09-24T08:49:25.597Z"
+  },
+  {
+    "recipient_phone": "8801710527069",
+    "recipient_name": "Rana",
+    "recipient_role": "client",
+    "booking_id": "132c0aec-2365-481e-9d69-b3f639d1faa8",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Rana, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882672,
+          "msisdn": "8801710527069"
+        }
+      ]
+    },
+    "id": "log_1790239765250_fnxxl8tfz",
+    "created_at": "2026-09-24T08:49:25.250Z"
+  },
+  {
+    "recipient_phone": "8801611727460",
+    "recipient_name": "Prionti sarker",
+    "recipient_role": "client",
+    "booking_id": "ff2c8106-474c-4c4f-9a23-c97be2ff7f4a",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Prionti sarker, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882670,
+          "msisdn": "8801611727460"
+        }
+      ]
+    },
+    "id": "log_1790239764861_qyd812dry",
+    "created_at": "2026-09-24T08:49:24.861Z"
+  },
+  {
+    "recipient_phone": "8801557323038",
+    "recipient_name": "Likhon",
+    "recipient_role": "client",
+    "booking_id": "2c5bfb20-4f4e-4c57-a6ce-26aa239dccdd",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Likhon, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882669,
+          "msisdn": "8801557323038"
+        }
+      ]
+    },
+    "id": "log_1790239764488_ltaawaxbr",
+    "created_at": "2026-09-24T08:49:24.488Z"
+  },
+  {
+    "recipient_phone": "8801571722756",
+    "recipient_name": "Shuvo",
+    "recipient_role": "client",
+    "booking_id": "0e700201-8c53-4db6-8607-e5e62f8779b7",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Shuvo, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882667,
+          "msisdn": "8801571722756"
+        }
+      ]
+    },
+    "id": "log_1790239764118_6r1afiymf",
+    "created_at": "2026-09-24T08:49:24.118Z"
+  },
+  {
+    "recipient_phone": "8801610639539",
+    "recipient_name": "Fatiha Tabassum Upti ",
+    "recipient_role": "client",
+    "booking_id": "62ab614b-a8d8-4dfb-a054-6657f6eee351",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Fatiha Tabassum Upti , চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর…",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882665,
+          "msisdn": "8801610639539"
+        }
+      ]
+    },
+    "id": "log_1790239763750_psqqhldtf",
+    "created_at": "2026-09-24T08:49:23.750Z"
+  },
+  {
+    "recipient_phone": "8801955754413",
+    "recipient_name": "Suvas",
+    "recipient_role": "client",
+    "booking_id": "3009afdc-a054-4410-a470-f7e3574457f7",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Suvas, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882664,
+          "msisdn": "8801955754413"
+        }
+      ]
+    },
+    "id": "log_1790239763383_dudx1oubj",
+    "created_at": "2026-09-24T08:49:23.383Z"
+  },
+  {
+    "recipient_phone": "8801795855735",
+    "recipient_name": "Sultana ",
+    "recipient_role": "client",
+    "booking_id": "69d57a82-85a5-4fe9-b29a-797b9b07fc95",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Sultana , চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882662,
+          "msisdn": "8801795855735"
+        }
+      ]
+    },
+    "id": "log_1790239763009_awpjz5tvr",
+    "created_at": "2026-09-24T08:49:23.009Z"
+  },
+  {
+    "recipient_phone": "8801829468284",
+    "recipient_name": "Delwar",
+    "recipient_role": "client",
+    "booking_id": "4504008b-4fdb-4d85-8dae-6ccd80a19491",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Delwar, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882661,
+          "msisdn": "8801829468284"
+        }
+      ]
+    },
+    "id": "log_1790239762658_lv1xyjbi5",
+    "created_at": "2026-09-24T08:49:22.658Z"
+  },
+  {
+    "recipient_phone": "8801313843881",
+    "recipient_name": "Tarikul Islam shimul",
+    "recipient_role": "client",
+    "booking_id": "fa4744cb-ed2d-4123-baf0-313759389844",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Tarikul Islam shimul, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882660,
+          "msisdn": "8801313843881"
+        }
+      ]
+    },
+    "id": "log_1790239762301_e1axemceu",
+    "created_at": "2026-09-24T08:49:22.301Z"
+  },
+  {
+    "recipient_phone": "8801759753431",
+    "recipient_name": "Prapto das",
+    "recipient_role": "client",
+    "booking_id": "aae7190b-3821-4363-95f9-3fe0a55320dd",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Prapto das, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882659,
+          "msisdn": "8801759753431"
+        }
+      ]
+    },
+    "id": "log_1790239761943_h029pd6y3",
+    "created_at": "2026-09-24T08:49:21.943Z"
+  },
+  {
+    "recipient_phone": "8801725425486",
+    "recipient_name": "Tonmoy Sarker",
+    "recipient_role": "client",
+    "booking_id": "08491952-3935-4fa4-9904-f1369c5a3094",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Tonmoy Sarker, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882658,
+          "msisdn": "8801725425486"
+        }
+      ]
+    },
+    "id": "log_1790239761578_wuoxmlzu6",
+    "created_at": "2026-09-24T08:49:21.578Z"
+  },
+  {
+    "recipient_phone": "8801876915244",
+    "recipient_name": "Shadman Alif (Anniversary Demo)",
+    "recipient_role": "client",
+    "booking_id": "3b2499d8-35c8-4c87-a433-2d1fac0b46b2",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Shadman Alif (Anniversary Demo), চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166…",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882657,
+          "msisdn": "8801876915244"
+        }
+      ]
+    },
+    "id": "log_1790239761207_ql54vng5d",
+    "created_at": "2026-09-24T08:49:21.207Z"
+  },
+  {
+    "recipient_phone": "8801631176205",
+    "recipient_name": "Bipu Borsho Rema",
+    "recipient_role": "client",
+    "booking_id": "12638d66-9585-48f0-aa39-1f0c29fe1f78",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Bipu Borsho Rema, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882656,
+          "msisdn": "8801631176205"
+        }
+      ]
+    },
+    "id": "log_1790239760840_3dcczrxw7",
+    "created_at": "2026-09-24T08:49:20.840Z"
+  },
+  {
+    "recipient_phone": "8801611233016",
+    "recipient_name": "Abdullah Al Moin",
+    "recipient_role": "client",
+    "booking_id": "7ddfc66f-2c0b-473f-acc8-75986714bcf0",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Abdullah Al Moin, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882655,
+          "msisdn": "8801611233016"
+        }
+      ]
+    },
+    "id": "log_1790239760482_bfc2932gi",
+    "created_at": "2026-09-24T08:49:20.482Z"
+  },
+  {
+    "recipient_phone": "8801772066928",
+    "recipient_name": "Partha Protim Goswami ",
+    "recipient_role": "client",
+    "booking_id": "92e43ced-870c-472a-b93d-052ad9565edb",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Partha Protim Goswami , চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রব…",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882653,
+          "msisdn": "8801772066928"
+        }
+      ]
+    },
+    "id": "log_1790239760131_cvz6njrq5",
+    "created_at": "2026-09-24T08:49:20.131Z"
+  },
+  {
+    "recipient_phone": "8801618529721",
+    "recipient_name": "Ekbal Ahmad",
+    "recipient_role": "client",
+    "booking_id": "e5641b25-20d7-47b4-85a7-ff74ca13f23f",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Ekbal Ahmad, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882651,
+          "msisdn": "8801618529721"
+        }
+      ]
+    },
+    "id": "log_1790239759758_zkh4zz1me",
+    "created_at": "2026-09-24T08:49:19.758Z"
+  },
+  {
+    "recipient_phone": "8801770612159",
+    "recipient_name": "Md Tanzirul islam",
+    "recipient_role": "client",
+    "booking_id": "f136291d-9537-4fa8-9b34-7b50f0989919",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Md Tanzirul islam, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882649,
+          "msisdn": "8801770612159"
+        }
+      ]
+    },
+    "id": "log_1790239759404_mbjmtrgn1",
+    "created_at": "2026-09-24T08:49:19.404Z"
+  },
+  {
+    "recipient_phone": "8801992716044",
+    "recipient_name": "Orko",
+    "recipient_role": "client",
+    "booking_id": "239cde99-3bcf-4389-94ce-91f1f7cb0eb8",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Orko, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882648,
+          "msisdn": "8801992716044"
+        }
+      ]
+    },
+    "id": "log_1790239759050_37n3ne2dy",
+    "created_at": "2026-09-24T08:49:19.050Z"
+  },
+  {
+    "recipient_phone": "8801825524642",
+    "recipient_name": "Rafi hasan ",
+    "recipient_role": "client",
+    "booking_id": "e3e3eee6-1807-4ee2-83be-6d9080036fb6",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Rafi hasan , চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882647,
+          "msisdn": "8801825524642"
+        }
+      ]
+    },
+    "id": "log_1790239758697_rx5yiac8b",
+    "created_at": "2026-09-24T08:49:18.697Z"
+  },
+  {
+    "recipient_phone": "8801811556156",
+    "recipient_name": "Mehedi Hasan",
+    "recipient_role": "client",
+    "booking_id": "039d3a37-d540-4082-9dd1-8705754c5526",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Mehedi Hasan, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882646,
+          "msisdn": "8801811556156"
+        }
+      ]
+    },
+    "id": "log_1790239758341_r3wzhj86r",
+    "created_at": "2026-09-24T08:49:18.341Z"
+  },
+  {
+    "recipient_phone": "8801409673449",
+    "recipient_name": "Nobonita Chakraborty ",
+    "recipient_role": "client",
+    "booking_id": "7a4f31b1-c9f0-4bb3-95b3-7fb24648bfd1",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Nobonita Chakraborty , চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর…",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882644,
+          "msisdn": "8801409673449"
+        }
+      ]
+    },
+    "id": "log_1790239757970_4yv8bmrq3",
+    "created_at": "2026-09-24T08:49:17.970Z"
+  },
+  {
+    "recipient_phone": "8801839214777",
+    "recipient_name": "Selim",
+    "recipient_role": "client",
+    "booking_id": "2b74eb7e-6360-46fa-974d-dc2176733705",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Selim, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882642,
+          "msisdn": "8801839214777"
+        }
+      ]
+    },
+    "id": "log_1790239757622_798byc2zj",
+    "created_at": "2026-09-24T08:49:17.622Z"
+  },
+  {
+    "recipient_phone": "8801942312500",
+    "recipient_name": "Pradip Kumar Sutradhar ",
+    "recipient_role": "client",
+    "booking_id": "8f51f45a-d699-4465-942e-2bf6d9819a4a",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Pradip Kumar Sutradhar , চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্র…",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882641,
+          "msisdn": "8801942312500"
+        }
+      ]
+    },
+    "id": "log_1790239757283_9z5hr8sfh",
+    "created_at": "2026-09-24T08:49:17.283Z"
+  },
+  {
+    "recipient_phone": "8801747066131",
+    "recipient_name": "Juthi Majumder ",
+    "recipient_role": "client",
+    "booking_id": "b0fca01b-3f67-4590-96e2-facb42e9576c",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Juthi Majumder , চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882639,
+          "msisdn": "8801747066131"
+        }
+      ]
+    },
+    "id": "log_1790239756926_xvwncgjp5",
+    "created_at": "2026-09-24T08:49:16.926Z"
+  },
+  {
+    "recipient_phone": "8801609075143",
+    "recipient_name": "Dip Rakshit",
+    "recipient_role": "client",
+    "booking_id": "6051a94f-e319-4080-9871-0fb25388ee1e",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Dip Rakshit, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882638,
+          "msisdn": "8801609075143"
+        }
+      ]
+    },
+    "id": "log_1790239756577_f5oc3falg",
+    "created_at": "2026-09-24T08:49:16.577Z"
+  },
+  {
+    "recipient_phone": "8801932696080",
+    "recipient_name": "Forid",
+    "recipient_role": "client",
+    "booking_id": "f26439c1-9a11-4170-8652-7fc707ca3d31",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Forid, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882635,
+          "msisdn": "8801932696080"
+        }
+      ]
+    },
+    "id": "log_1790239756222_9ppaonzhn",
+    "created_at": "2026-09-24T08:49:16.222Z"
+  },
+  {
+    "recipient_phone": "8801619705480",
+    "recipient_name": "Masum",
+    "recipient_role": "client",
+    "booking_id": "a9665348-dd82-4696-98d9-8557a62f91e3",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Masum, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882633,
+          "msisdn": "8801619705480"
+        }
+      ]
+    },
+    "id": "log_1790239755870_hpe33xlxg",
+    "created_at": "2026-09-24T08:49:15.870Z"
+  },
+  {
+    "recipient_phone": "8801568858523",
+    "recipient_name": "Ali Arman Alif ",
+    "recipient_role": "client",
+    "booking_id": "d25f26df-6f3e-49cf-9296-214f8da16896",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Ali Arman Alif , চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882630,
+          "msisdn": "8801568858523"
+        }
+      ]
+    },
+    "id": "log_1790239755513_nwvw4dg0g",
+    "created_at": "2026-09-24T08:49:15.513Z"
+  },
+  {
+    "recipient_phone": "8801959204227",
+    "recipient_name": "MD. SHADMAN ZAKIR",
+    "recipient_role": "client",
+    "booking_id": "04ec73c9-7d69-4c34-aaa6-0667294ef02e",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় MD. SHADMAN ZAKIR, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882628,
+          "msisdn": "8801959204227"
+        }
+      ]
+    },
+    "id": "log_1790239755134_rfhbc83tz",
+    "created_at": "2026-09-24T08:49:15.134Z"
+  },
+  {
+    "recipient_phone": "8801516527556",
+    "recipient_name": "Shehab",
+    "recipient_role": "client",
+    "booking_id": "ec0217b1-4356-4bbd-a5a4-c4f90bcbd1f6",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Shehab, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882626,
+          "msisdn": "8801516527556"
+        }
+      ]
+    },
+    "id": "log_1790239754264_upihpooam",
+    "created_at": "2026-09-24T08:49:14.264Z"
+  },
+  {
+    "recipient_phone": "8801919862470",
+    "recipient_name": "Rupon",
+    "recipient_role": "client",
+    "booking_id": "662dbff0-efb9-440d-bb3b-0803ccca369e",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Rupon, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882623,
+          "msisdn": "8801919862470"
+        }
+      ]
+    },
+    "id": "log_1790239753690_kx4l23qtp",
+    "created_at": "2026-09-24T08:49:13.690Z"
+  },
+  {
+    "recipient_phone": "8801718154876",
+    "recipient_name": "prionti sarker",
+    "recipient_role": "client",
+    "booking_id": "454d4748-2007-456e-8efa-c46dc7f54b23",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় prionti sarker, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882622,
+          "msisdn": "8801718154876"
+        }
+      ]
+    },
+    "id": "log_1790239753339_ju69y98ro",
+    "created_at": "2026-09-24T08:49:13.339Z"
+  },
+  {
+    "recipient_phone": "8801308573788",
+    "recipient_name": "Nusrat Jahan Wahida ",
+    "recipient_role": "client",
+    "booking_id": "e1b6480b-993b-4f01-8a8d-23efb59afc49",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Nusrat Jahan Wahida , চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882621,
+          "msisdn": "8801308573788"
+        }
+      ]
+    },
+    "id": "log_1790239752963_xgj5ien28",
+    "created_at": "2026-09-24T08:49:12.963Z"
+  },
+  {
+    "recipient_phone": "8801865211774",
+    "recipient_name": "Tamim ",
+    "recipient_role": "client",
+    "booking_id": "f75d2bd2-85d9-4c5a-a810-0ff74d4aa628",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Tamim , চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882619,
+          "msisdn": "8801865211774"
+        }
+      ]
+    },
+    "id": "log_1790239752606_hptcqhys9",
+    "created_at": "2026-09-24T08:49:12.606Z"
+  },
+  {
+    "recipient_phone": "8801717209033",
+    "recipient_name": "Emran",
+    "recipient_role": "client",
+    "booking_id": "f1a1aaee-3bdd-44af-b9fe-6be28c068f73",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Emran, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882618,
+          "msisdn": "8801717209033"
+        }
+      ]
+    },
+    "id": "log_1790239752246_i1640em5t",
+    "created_at": "2026-09-24T08:49:12.246Z"
+  },
+  {
+    "recipient_phone": "8801759293258",
+    "recipient_name": "Toki ",
+    "recipient_role": "client",
+    "booking_id": "125828b2-b047-4edf-beb8-f1259f54d41e",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Toki , চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882616,
+          "msisdn": "8801759293258"
+        }
+      ]
+    },
+    "id": "log_1790239751897_vkge5ej8g",
+    "created_at": "2026-09-24T08:49:11.898Z"
+  },
+  {
+    "recipient_phone": "8801924989378",
+    "recipient_name": "Pranta",
+    "recipient_role": "client",
+    "booking_id": "ba7414e6-1884-45bc-9777-3c876a22a0b7",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Pranta, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882614,
+          "msisdn": "8801924989378"
+        }
+      ]
+    },
+    "id": "log_1790239751537_vpul0zc03",
+    "created_at": "2026-09-24T08:49:11.537Z"
+  },
+  {
+    "recipient_phone": "8801997304662",
+    "recipient_name": "Nadim",
+    "recipient_role": "client",
+    "booking_id": "7a03c4e1-8871-4b65-ab2f-03b2b2ea30f7",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Nadim, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882612,
+          "msisdn": "8801997304662"
+        }
+      ]
+    },
+    "id": "log_1790239751180_t8nog8gxw",
+    "created_at": "2026-09-24T08:49:11.180Z"
+  },
+  {
+    "recipient_phone": "8801623614559",
+    "recipient_name": "Showmik saha",
+    "recipient_role": "client",
+    "booking_id": "6cf2d502-1871-4110-8bde-8adad49cdd5d",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Showmik saha, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882610,
+          "msisdn": "8801623614559"
+        }
+      ]
+    },
+    "id": "log_1790239750803_wxcnmbbl4",
+    "created_at": "2026-09-24T08:49:10.803Z"
+  },
+  {
+    "recipient_phone": "8801739872276",
+    "recipient_name": "Tonmay saha",
+    "recipient_role": "client",
+    "booking_id": "de7bc2f3-030c-4a7d-b53d-f7d963852388",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Tonmay saha, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882608,
+          "msisdn": "8801739872276"
+        }
+      ]
+    },
+    "id": "log_1790239750434_w3wad2m0i",
+    "created_at": "2026-09-24T08:49:10.434Z"
+  },
+  {
+    "recipient_phone": "8801737878136",
+    "recipient_name": "Subrata",
+    "recipient_role": "client",
+    "booking_id": "3a53ca09-b9ce-4dbe-82ed-9649d90dde89",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Subrata, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882606,
+          "msisdn": "8801737878136"
+        }
+      ]
+    },
+    "id": "log_1790239750084_rmloeg78a",
+    "created_at": "2026-09-24T08:49:10.084Z"
+  },
+  {
+    "recipient_phone": "8801973754228",
+    "recipient_name": "Md shahadat",
+    "recipient_role": "client",
+    "booking_id": "830871ad-0d67-4130-a175-5b01880eebf5",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Md shahadat, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882605,
+          "msisdn": "8801973754228"
+        }
+      ]
+    },
+    "id": "log_1790239749732_wj0sp45cc",
+    "created_at": "2026-09-24T08:49:09.732Z"
+  },
+  {
+    "recipient_phone": "8801777324541",
+    "recipient_name": "Fuyad",
+    "recipient_role": "client",
+    "booking_id": "6f6491d5-47fb-47a5-898b-2ad8f3df531f",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Fuyad, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882604,
+          "msisdn": "8801777324541"
+        }
+      ]
+    },
+    "id": "log_1790239749363_yb6a3a99l",
+    "created_at": "2026-09-24T08:49:09.363Z"
+  },
+  {
+    "recipient_phone": "8801937509157",
+    "recipient_name": "Tuhin",
+    "recipient_role": "client",
+    "booking_id": "d843477e-6065-4279-bbcf-4692aa3d0ee0",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Tuhin, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882601,
+          "msisdn": "8801937509157"
+        }
+      ]
+    },
+    "id": "log_1790239748797_zjc2x03ii",
+    "created_at": "2026-09-24T08:49:08.797Z"
+  },
+  {
+    "recipient_phone": "8801916685666",
+    "recipient_name": "Rana Khan",
+    "recipient_role": "client",
+    "booking_id": "fd15c811-ec45-4172-9e18-c27c6e5f1f08",
+    "assignment_id": null,
+    "message_type": "broadcast_all_clients",
+    "channel": "sms",
+    "scheduled_date": "2026-09-24",
+    "message_content": "প্রিয় Rana Khan, চিত্রবর্ণ পরিবারের সাথে থাকার জন্য আন্তরিক ধন্যবাদ। আপনার যেকোনো বিশেষ আয়োজনে স্মৃতি ধরে রাখতে আমরা প্রস্তুত:01779491166 - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "status": 0,
+          "id": 7882599,
+          "msisdn": "8801916685666"
+        }
+      ]
+    },
+    "id": "log_1790239748114_1vyhrmze5",
+    "created_at": "2026-09-24T08:49:08.114Z"
+  }
+]

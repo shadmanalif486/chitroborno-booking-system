@@ -273,7 +273,7 @@ app.post('/api/scan-batch', async (req, res) => {
 // Automas SMS Gateway Configuration
 const AUTOMAS_API_KEY = process.env.AUTOMAS_SMS_API_KEY || 'cffadff3d38e92cb6c11c023abf3267a';
 const AUTOMAS_SENDER_ID = process.env.AUTOMAS_SMS_SENDER_ID || '8809617642754';
-const ADMIN_PHONE = process.env.ADMIN_PHONE || '01876915244';
+const ADMIN_PHONE = process.env.ADMIN_PHONE || '01779491166';
 const AUTOMAS_API_URL = process.env.AUTOMAS_SMS_API_URL || 'https://api.automas.com.bd/smsapiv4';
 
 // In-Memory and Disk-backed Store for Message Logs
@@ -382,12 +382,12 @@ const AUTOMAS_STATUS_MAP: Record<number, string> = {
 
 // Standard Default Message Templates for Automation (<=160 chars)
 let activeTemplates: Record<string, string> = {
-  client_10_days: 'প্রিয় {clientName}, আপনার {eventTitle} ইভেন্টের ১০ দিন বাকি ({eventDate})। কোনো জিজ্ঞাসা বা পরিবর্তন থাকলে কল করুন: 01876915244। - চিত্রবর্ণ',
+  client_10_days: 'প্রিয় {clientName}, আপনার {eventTitle} ইভেন্টের ১০ দিন বাকি ({eventDate})। কোনো জিজ্ঞাসা বা পরিবর্তন থাকলে কল/WhatsApp করুন: 01779491166। - চিত্রবর্ণ',
   client_1_day: 'প্রিয় {clientName}, কাল {eventDate} আপনার {eventTitle} ইভেন্ট। লোকেশন: {eventLocation}। বকেয়া: ৳{dueAmount}। নির্ধারিত সময়ে টিম উপস্থিত থাকবে। - চিত্রবর্ণ',
   client_anniversary: 'শুভ বিবাহবার্ষিকী {clientName}! চিত্রবর্ণ পরিবারের পক্ষ থেকে আপনাদের জানাই আন্তরিক ভালোবাসা ও অফুরন্ত শুভেচ্ছা। দাম্পত্য জীবন সুখের হোক। - চিত্রবর্ণ',
   client_1_month: 'প্রিয় {clientName}, দেখতে দেখতে আপনাদের শুভ বিবাহের ১ মাস পূর্ণ হলো! চিত্রবর্ণ পরিবারের পক্ষ থেকে জানাই আন্তরিক শুভেচ্ছা ও শুভকামনা। - চিত্রবর্ণ',
   client_6_months: 'প্রিয় {clientName}, দেখতে দেখতে আপনাদের শুভ বিবাহের ৬ মাস পূর্ণ হলো! চিত্রবর্ণ পরিবারের পক্ষ থেকে জানাই অফুরন্ত ভালোবাসা ও শুভকামনা। - চিত্রবর্ণ',
-  worker_1_day: 'ডিউটি অ্যালার্ট: {workerName}, কাল {eventDate} আপনার ইভেন্ট ডিউটি। এখনই চিত্রবর্ণ অফিসে কল দিয়ে জেনে নিন কালকে আপনার কখন শিডিউল: 01876915244। - চিত্রবর্ণ',
+  worker_1_day: 'ডিউটি অ্যালার্ট: {workerName}, কাল {eventDate} আপনার ইভেন্ট ডিউটি। এখনই চিত্রবর্ণ অফিসে কল/WhatsApp দিয়ে জেনে নিন কালকে আপনার কখন শিডিউল: 01779491166। - চিত্রবর্ণ',
   admin_daily_summary: 'চিত্রবর্ণ আপডেট ({todayDate}): কালকের ইভেন্ট {tomorrowEventsCount}টি, ১০ দিন বাকি {tenDaysEventsCount}টি, অ্যানিভার্সারি {anniversaryCount}টি, ক্রু {crewDutyCount}টি, ১/৬ মাস পূর্তি {milestoneCount}টি।'
 };
 
@@ -408,7 +408,7 @@ function renderTemplate(template: string, vars: Record<string, string | number>,
 async function sendAutomasSms(recipientPhone: string, messageText: string) {
   const formattedPhone = formatBdPhoneNumber(recipientPhone);
   if (!formattedPhone || formattedPhone.length !== 13 || !formattedPhone.startsWith('8801')) {
-    throw new Error(`অবৈধ মোবাইল নম্বর: "${recipientPhone}"। অনুগ্রহ করে ১১ ডিজিটের সঠিক নম্বর দিন (যেমন: 01876915244)`);
+    throw new Error(`অবৈধ মোবাইল নম্বর: "${recipientPhone}"। অনুগ্রহ করে ১১ ডিজিটের সঠিক নম্বর দিন (যেমন: 01779491166)`);
   }
 
   // Strictly enforce 160-character limit
@@ -588,6 +588,111 @@ app.post('/api/sms/send', async (req, res) => {
   } catch (error: any) {
     console.error('API /api/sms/send uncaught error:', error);
     return res.status(500).json({ success: false, error: error.message || 'Internal server error' });
+  }
+});
+
+// API Route: Send Bulk / Broadcast SMS to multiple clients
+app.post('/api/sms/broadcast', async (req, res) => {
+  try {
+    const { recipients, message, messageType = 'broadcast_all_clients' } = req.body;
+    if (!Array.isArray(recipients) || recipients.length === 0) {
+      return res.status(400).json({ success: false, error: 'কোনো প্রাপক নির্বাচন করা হয়নি' });
+    }
+    if (!message || !message.trim()) {
+      return res.status(400).json({ success: false, error: 'মেসেজের বিবরণ প্রয়োজন' });
+    }
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    let sentCount = 0;
+    let failedCount = 0;
+    const results: Array<{ phone: string; name?: string; status: 'sent' | 'failed'; error?: string }> = [];
+
+    console.log(`[SMS-BROADCAST] Starting broadcast to ${recipients.length} recipients...`);
+
+    for (const r of recipients) {
+      const rawPhone = r.phone || r.recipientPhone;
+      const clientName = r.name || r.recipientName || 'সম্মানিত ক্লায়েন্ট';
+      const bookingId = r.bookingId ? String(r.bookingId) : null;
+
+      if (!rawPhone) {
+        failedCount++;
+        results.push({ phone: '', name: clientName, status: 'failed', error: 'নম্বর পাওয়া যায়নি' });
+        continue;
+      }
+
+      const formattedPhone = formatBdPhoneNumber(rawPhone);
+      // Personalize message for this recipient
+      let personalizedMsg = message
+        .split('{clientName}').join(clientName)
+        .split('{chitrobornoPhone}').join('01779491166')
+        .split('{chitrobornoWhatsApp}').join('01779491166')
+        .split('{eventTitle}').join(r.eventTitle || '')
+        .trim();
+
+      // Ensure <= 160 characters
+      if (personalizedMsg.length > 160) {
+        personalizedMsg = personalizedMsg.substring(0, 159).trim() + '…';
+      }
+
+      let sendResult: any = null;
+      let status: 'sent' | 'failed' = 'sent';
+      let errorMsg: string | null = null;
+
+      try {
+        sendResult = await sendAutomasSms(formattedPhone, personalizedMsg);
+        sentCount++;
+        console.log(`[BROADCAST-SUCCESS] Sent to ${clientName} (${formattedPhone})`);
+      } catch (err: any) {
+        status = 'failed';
+        errorMsg = err?.message || 'ডেলিভারি ব্যর্থ হয়েছে';
+        failedCount++;
+        console.error(`[BROADCAST-FAIL] Failed to send to ${clientName} (${formattedPhone}):`, errorMsg);
+      }
+
+      // Record message log
+      try {
+        await recordMessageLog({
+          recipient_phone: formattedPhone || rawPhone,
+          recipient_name: clientName,
+          recipient_role: 'client',
+          booking_id: bookingId,
+          assignment_id: null,
+          message_type: messageType,
+          channel: 'sms',
+          scheduled_date: todayStr,
+          message_content: personalizedMsg,
+          status,
+          response_data: sendResult || { error: errorMsg }
+        });
+      } catch (dbErr) {
+        console.warn('[DB-LOG-WARN] Failed to write broadcast log:', dbErr);
+      }
+
+      results.push({
+        phone: formattedPhone || rawPhone,
+        name: clientName,
+        status,
+        error: errorMsg || undefined
+      });
+
+      // Throttling 120ms to avoid gateway rate-limiting
+      if (recipients.length > 1) {
+        await new Promise(resolve => setTimeout(resolve, 120));
+      }
+    }
+
+    console.log(`[SMS-BROADCAST-FINISH] Broadcast finished. Total: ${recipients.length}, Sent: ${sentCount}, Failed: ${failedCount}`);
+
+    return res.json({
+      success: true,
+      total: recipients.length,
+      sentCount,
+      failedCount,
+      results
+    });
+  } catch (error: any) {
+    console.error('[SMS-BROADCAST-ERROR]', error);
+    return res.status(500).json({ success: false, error: error.message || 'ব্রডকাস্ট সম্পন্ন হতে সমস্যা হয়েছে' });
   }
 });
 

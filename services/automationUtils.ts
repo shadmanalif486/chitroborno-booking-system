@@ -1,13 +1,24 @@
 // SMS & WhatsApp Automation Utilities for Chitroborno
 import { BookingData, WorkerAssignment, User, AutomationQueueItem, MessageType } from '../types';
 
+export const CHITROBORNO_DEFAULT_WHATSAPP = '01779491166';
+export const CHITROBORNO_DEFAULT_WHATSAPP_NORMALIZED = '8801779491166';
+
+/**
+ * Generate click-to-chat URL directly to Chitroborno Official WhatsApp (01779491166)
+ */
+export function generateChitrobornoWhatsAppUrl(text: string = ''): string {
+  const encoded = encodeURIComponent(text);
+  return `https://wa.me/${CHITROBORNO_DEFAULT_WHATSAPP_NORMALIZED}${encoded ? `?text=${encoded}` : ''}`;
+}
+
 export const DEFAULT_TEMPLATES = {
   client_10_days: {
     id: 'client_10_days',
     title: '১০ দিন আগের ক্লায়েন্ট রিমাইন্ডার (Client 10-Day Reminder)',
     category: 'client' as const,
     channel: 'sms' as const,
-    templateText: 'প্রিয় {clientName}, আপনার {eventTitle} ইভেন্টের ১০ দিন বাকি ({eventDate})। কোনো জিজ্ঞাসা বা পরিবর্তন থাকলে কল করুন: 01876915244। - চিত্রবর্ণ',
+    templateText: 'প্রিয় {clientName}, আপনার {eventTitle} ইভেন্টের ১০ দিন বাকি ({eventDate})। কোনো জিজ্ঞাসা বা পরিবর্তন থাকলে কল/WhatsApp করুন: 01779491166। - চিত্রবর্ণ',
     variables: ['{clientName}', '{eventTitle}', '{eventDate}']
   },
   client_1_day: {
@@ -47,7 +58,7 @@ export const DEFAULT_TEMPLATES = {
     title: '১ দিন আগে ওয়ার্কার ডিউটি অ্যালার্ট (Crew Duty Alert)',
     category: 'worker' as const,
     channel: 'sms' as const,
-    templateText: 'ডিউটি অ্যালার্ট: {workerName}, কাল {eventDate} আপনার ইভেন্ট ডিউটি। এখনই চিত্রবর্ণ অফিসে কল দিয়ে জেনে নিন কালকে আপনার কখন শিডিউল: 01876915244। - চিত্রবর্ণ',
+    templateText: 'ডিউটি অ্যালার্ট: {workerName}, কাল {eventDate} আপনার ইভেন্ট ডিউটি। এখনই চিত্রবর্ণ অফিসে কল/WhatsApp দিয়ে জেনে নিন কালকে আপনার কখন শিডিউল: 01779491166। - চিত্রবর্ণ',
     variables: ['{workerName}', '{eventDate}', '{eventTitle}', '{eventLocation}']
   },
   admin_daily_summary: {
@@ -399,7 +410,7 @@ export function buildDailyAutomationQueue(
   const totalUpdatesToday = queue.length;
   if (totalUpdatesToday > 0) {
     const adminUser = users.find(u => u.role === 'admin' && u.phone);
-    const adminPhone = adminUser?.phone || '01876915244';
+    const adminPhone = adminUser?.phone || CHITROBORNO_DEFAULT_WHATSAPP;
 
     const tomorrowCount = queue.filter(q => q.type === 'client_1_day').length;
     const tenDaysCount = queue.filter(q => q.type === 'client_10_days').length;
