@@ -861,6 +861,24 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
     }
   };
   
+  // Auto compute main date from form fillup date (submissionDate)
+  const getAutoMainDate = (b: any) => {
+    if (b?.submissionDate) {
+      try {
+        const d = new Date(b.submissionDate);
+        if (!isNaN(d.getTime())) {
+          const year = d.getFullYear();
+          const month = String(d.getMonth() + 1).padStart(2, '0');
+          const day = String(d.getDate()).padStart(2, '0');
+          return `${year}-${month}-${day}`;
+        }
+      } catch {
+        // fallback
+      }
+    }
+    return b?.bookingDate || new Date().toISOString().split('T')[0];
+  };
+
   // New Booking Fields
   const [eventType, setEventType] = useState(booking.eventType || 'wedding');
   const [companyName, setCompanyName] = useState(booking.companyName || '');
@@ -869,7 +887,7 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
   const [shootType, setShootType] = useState(booking.shootType || '');
   const [extraDates, setExtraDates] = useState<{title: string, date: string}[]>(booking.extraDates || []);
 
-  const [bookingDate, setBookingDate] = useState(booking.bookingDate || '');
+  const [bookingDate, setBookingDate] = useState(() => booking.bookingDate || getAutoMainDate(booking));
   const [holudDate, setHoludDate] = useState(booking.holudDate || '');
   const [weddingDate, setWeddingDate] = useState(booking.weddingDate || '');
   const [receptionDate, setReceptionDate] = useState(booking.receptionDate || '');
@@ -908,7 +926,7 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
     setShootType(booking.shootType || '');
     setExtraDates(booking.extraDates || []);
 
-    setBookingDate(booking.bookingDate || '');
+    setBookingDate(booking.bookingDate || getAutoMainDate(booking));
     setHoludDate(booking.holudDate || '');
     setWeddingDate(booking.weddingDate || '');
     setReceptionDate(booking.receptionDate || '');
@@ -1357,8 +1375,36 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
                               </div>
                               <div className="flex items-center gap-2">
                                   <strong className="w-24">Main Date:</strong>
-                                  {readOnly ? <span>{bookingDate || '-'}</span> : <input type="date" value={bookingDate} onChange={e => setBookingDate(e.target.value)} className="border border-gray-300 p-1 rounded w-full focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" />}
+                                  {readOnly ? <span className="font-semibold text-gray-800">{bookingDate || getAutoMainDate(booking)}</span> : (
+                                      <div className="flex-1 flex items-center gap-2">
+                                          <input 
+                                              type="date" 
+                                              value={bookingDate || getAutoMainDate(booking)} 
+                                              onChange={e => setBookingDate(e.target.value)} 
+                                              className="border border-gray-300 p-1 rounded flex-1 focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none text-sm font-medium" 
+                                          />
+                                          {booking.submissionDate && (
+                                              <button
+                                                  type="button"
+                                                  onClick={() => setBookingDate(getAutoMainDate(booking))}
+                                                  title="ফর্ম পূরণ করার তারিখে অটো সেট করুন"
+                                                  className="text-[10px] bg-yellow-100 hover:bg-yellow-200 text-yellow-800 border border-yellow-300 px-2 py-1 rounded font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-1"
+                                              >
+                                                  ⚡ Auto (Fillup Date)
+                                              </button>
+                                          )}
+                                      </div>
+                                  )}
                               </div>
+                              {booking.submissionDate && (
+                                  <div className="text-[11px] text-gray-500 pl-26 -mt-1 flex items-center gap-1.5">
+                                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                      <span>ক্লায়েন্ট ফর্ম পূরণের তারিখ:</span>
+                                      <span className="font-bold text-gray-800">
+                                          {new Date(booking.submissionDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                      </span>
+                                  </div>
+                              )}
                               <div className="flex items-center gap-2">
                                   <strong className="w-24">Holud Date:</strong>
                                   {readOnly ? <span>{holudDate || '-'}</span> : <input type="date" value={holudDate} onChange={e => setHoludDate(e.target.value)} className="border border-gray-300 p-1 rounded w-full focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none" />}
@@ -5137,6 +5183,17 @@ const AdminDashboard = ({ view, user, onUpdateUser }: { view: string, user: User
                                           </span>
                                       )}
                                       <p className="text-sm text-gray-500 mt-2">{getBookingEventDateDisplay(b)} • {b.eventLocation}</p>
+                                      <div className="flex flex-wrap items-center gap-2 mt-1 text-xs">
+                                          <span className="bg-amber-50 text-amber-900 border border-amber-300 px-2 py-0.5 rounded font-semibold flex items-center gap-1">
+                                              <Calendar size={12} className="text-amber-700" />
+                                              Main Date: <strong className="font-bold text-amber-950">{b.bookingDate || (b.submissionDate ? b.submissionDate.split('T')[0] : 'Auto')}</strong>
+                                          </span>
+                                          {b.submissionDate && (
+                                              <span className="text-[11px] text-gray-500 font-medium">
+                                                  (ফর্ম পূরণ: {new Date(b.submissionDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })})
+                                              </span>
+                                          )}
+                                      </div>
                                       {b.packageName && <p className="text-xs text-blue-600 font-semibold mt-1">{b.packageName}</p>}
                                   </div>
                                   <div className="flex flex-col items-end gap-2">

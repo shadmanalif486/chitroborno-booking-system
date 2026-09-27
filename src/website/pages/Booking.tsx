@@ -167,31 +167,27 @@ export default function Booking() {
     try {
       let effectiveGroom = formData.groomName;
       let effectiveBride = formData.brideName;
-      let effectiveBookingDate = formData.mainEventDate || formData.weddingDate || new Date().toISOString().split('T')[0];
+      // Main Date is automatically the date the client fills up the booking form
+      const effectiveBookingDate = new Date().toISOString().split('T')[0];
 
       if (formData.eventType === 'corporate') {
         effectiveGroom = formData.companyName || formData.clientName;
         effectiveBride = formData.coordinatorName ? `${formData.coordinatorName} (${formData.shootType || 'Corporate'})` : (formData.shootType || 'Corporate Event');
-        effectiveBookingDate = formData.weddingDate || formData.mainEventDate;
       } else if (formData.eventType === 'portrait') {
         effectiveGroom = formData.personName || formData.clientName;
         effectiveBride = formData.shootType || 'Portrait / Personal Shoot';
-        effectiveBookingDate = formData.weddingDate || formData.mainEventDate;
       } else if (formData.eventType === 'birthday') {
         const isRiceCeremony = formData.shootType === 'Rice Ceremony' || formData.shootType?.toLowerCase().includes('rice');
         effectiveGroom = formData.birthdayPerson || formData.clientName;
         effectiveBride = isRiceCeremony 
           ? (formData.birthdayAge ? `${formData.birthdayAge} (Rice Ceremony)` : 'Rice Ceremony / মুখে ভাত')
           : (formData.birthdayAge ? `${formData.birthdayAge} Birthday` : 'Birthday Party');
-        effectiveBookingDate = formData.weddingDate || formData.mainEventDate;
       } else if (formData.eventType === 'engagement') {
         effectiveGroom = formData.groomName;
         effectiveBride = formData.brideName;
-        effectiveBookingDate = formData.weddingDate || formData.mainEventDate;
       } else if (formData.eventType === 'others') {
         effectiveGroom = formData.personName || formData.clientName;
         effectiveBride = formData.companyName || 'Others Event';
-        effectiveBookingDate = formData.weddingDate || formData.mainEventDate;
       }
 
       const bookingData: BookingData = {
@@ -204,7 +200,7 @@ export default function Booking() {
         groomName: effectiveGroom,
         brideName: effectiveBride,
         holudDate: formData.holudDate,
-        weddingDate: formData.weddingDate,
+        weddingDate: formData.weddingDate || formData.mainEventDate,
         receptionDate: formData.receptionDate,
         otherEventDate: formData.otherEventDate,
         eventLocation: formData.eventLocation,

@@ -46,7 +46,7 @@ const mapBooking = (b: any): BookingData => {
     clientEmail: safeB.client_email || '',
     clientPhone: safeB.client_phone || '',
     address: safeB.address || '',
-    bookingDate: safeB.booking_date || '',
+    bookingDate: safeB.booking_date || (safeB.submission_date ? safeB.submission_date.split('T')[0] : ''),
     groomName: safeB.groom_name || '',
     brideName: safeB.bride_name || '',
     holudDate: safeB.holud_date || '',
