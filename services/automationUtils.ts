@@ -3,6 +3,34 @@ import { BookingData, WorkerAssignment, User, AutomationQueueItem, MessageType }
 
 export const CHITROBORNO_DEFAULT_WHATSAPP = '01779491166';
 export const CHITROBORNO_DEFAULT_WHATSAPP_NORMALIZED = '8801779491166';
+export const DEFAULT_AUTOMAS_RATE_PER_SMS = 0.35; // BDT 0.35 per SMS part
+
+/**
+ * Calculate telecom SMS parts (Unicode/Bangla <= 70 chars = 1 SMS, >70 is 67 chars/part; English <= 160 chars = 1 SMS, >160 is 153 chars/part)
+ */
+export function calculateSmsParts(text: string | null | undefined): number {
+  if (!text || text.trim().length === 0) return 1;
+  const isUnicode = /[^\u0000-\u007F]/.test(text);
+  const len = text.length;
+  if (isUnicode) {
+    if (len <= 70) return 1;
+    return Math.ceil(len / 67);
+  } else {
+    if (len <= 160) return 1;
+    return Math.ceil(len / 153);
+  }
+}
+
+/**
+ * Calculate estimated Automas cost in BDT for a given message text
+ */
+export function calculateSmsCost(text: string | null | undefined, ratePerSms: number = DEFAULT_AUTOMAS_RATE_PER_SMS): { parts: number; cost: number; isUnicode: boolean; charCount: number } {
+  const charCount = text ? text.length : 0;
+  const isUnicode = text ? /[^\u0000-\u007F]/.test(text) : false;
+  const parts = calculateSmsParts(text);
+  const cost = Number((parts * ratePerSms).toFixed(2));
+  return { parts, cost, isUnicode, charCount };
+}
 
 /**
  * Generate click-to-chat URL directly to Chitroborno Official WhatsApp (01779491166)

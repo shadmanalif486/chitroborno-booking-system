@@ -25,7 +25,7 @@ export const websiteContent = {
     },
   ],
   portfolio: {
-    categories: ["All", "Holud", "Wedding", "Reception", "Corporate", "Portraits"],
+    categories: ["All", "Album", "Holud", "Wedding", "Reception", "Portraits"],
     images: initialRealPhotos,
   },
   findMyPhotos: [

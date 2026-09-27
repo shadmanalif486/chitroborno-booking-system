@@ -104,10 +104,34 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["name", "role", "photo", "createdAt"]
+    },
+    "Album": {
+      "title": "Album",
+      "description": "A photo album featuring a cover image and collection of photos",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "coverUrl": { "type": "string" },
+        "photos": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "coverUrl", "photos", "createdAt"]
+    },
+    "DeletedAlbum": {
+      "title": "DeletedAlbum",
+      "description": "Records IDs of deleted albums to ensure persistent deletion across all clients",
+      "type": "object",
+      "properties": {
+        "deletedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["deletedAt"]
     }
   },
   "firestore": {
     "/photos/{photoId}": { "schema": "Photo", "description": "Portfolio photos" },
+    "/albums/{albumId}": { "schema": "Album", "description": "Photo albums with covers and galleries" },
+    "/deleted_albums/{albumId}": { "schema": "DeletedAlbum", "description": "Tombstones for permanently deleted albums" },
     "/events/{eventId}": { "schema": "Event", "description": "Event galleries" },
     "/films/{filmId}": { "schema": "Film", "description": "Video projects" },
     "/hero_slides/{slideId}": { "schema": "HeroSlide", "description": "Hero section slides" },

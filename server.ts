@@ -295,6 +295,45 @@ interface InMemoryMessageLog {
 
 const memoryMessageLogs: InMemoryMessageLog[] = [];
 const LOGS_FILE = path.join(process.cwd(), 'data', 'message_logs.json');
+const CONFIG_FILE = path.join(process.cwd(), 'data', 'automas_config.json');
+
+// Automas Cost Rate Configuration (Default ৳০.৩৫ per SMS part)
+let automasSmsRate = 0.35;
+try {
+  if (fs.existsSync(CONFIG_FILE)) {
+    const raw = fs.readFileSync(CONFIG_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (parsed.ratePerSms && !isNaN(Number(parsed.ratePerSms))) {
+      automasSmsRate = Number(parsed.ratePerSms);
+    }
+  }
+} catch (e) {
+  console.warn('[CONFIG] Could not load automas_config.json:', e);
+}
+
+function persistAutomasConfig() {
+  try {
+    const dir = path.dirname(CONFIG_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(CONFIG_FILE, JSON.stringify({ ratePerSms: automasSmsRate, updatedAt: new Date().toISOString() }, null, 2), 'utf8');
+  } catch (e) {
+    console.warn('[CONFIG] Could not persist automas config:', e);
+  }
+}
+
+// Calculate telecom SMS parts (Unicode <= 70 chars = 1 SMS; English <= 160 chars = 1 SMS)
+function calculateSmsParts(text: string | null | undefined): number {
+  if (!text || text.trim().length === 0) return 1;
+  const isUnicode = /[^\u0000-\u007F]/.test(text);
+  const len = text.length;
+  if (isUnicode) {
+    if (len <= 70) return 1;
+    return Math.ceil(len / 67);
+  } else {
+    if (len <= 160) return 1;
+    return Math.ceil(len / 153);
+  }
+}
 
 // Load stored logs from disk on startup
 try {
@@ -319,26 +358,56 @@ function persistLogsToDisk() {
   }
 }
 
+// Extract official Automas Gateway Transaction ID from response data
+function extractAutomasTransactionId(log: any): string | null {
+  try {
+    const resp = log?.response_data;
+    if (!resp) return null;
+    const parsed = typeof resp === 'string' ? JSON.parse(resp) : resp;
+    const items = Array.isArray(parsed) 
+      ? parsed 
+      : (Array.isArray(parsed?.response) ? parsed.response : (parsed?.id ? [parsed] : []));
+    if (items && items[0] && items[0].id) {
+      return String(items[0].id);
+    }
+  } catch {}
+  return null;
+}
+
 async function recordMessageLog(entry: Omit<InMemoryMessageLog, 'id' | 'created_at'>) {
-  const logItem: InMemoryMessageLog = {
+  let dbInsertedItem: any = null;
+  // Attempt to write to Supabase if message_logs table exists
+  try {
+    const { data, error } = await supabaseBackend.from('message_logs').insert([entry]).select('*').single();
+    if (!error && data) {
+      dbInsertedItem = data;
+    }
+  } catch (err: any) {
+    // Expected if table does not exist
+  }
+
+  const logItem: InMemoryMessageLog = dbInsertedItem || {
     ...entry,
     id: `log_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
     created_at: new Date().toISOString()
   };
-  // Store in memory cache
-  memoryMessageLogs.unshift(logItem);
-  if (memoryMessageLogs.length > 500) {
-    memoryMessageLogs.pop();
-  }
-  // Persist to disk
-  persistLogsToDisk();
 
-  // Attempt to write to Supabase if message_logs table exists
-  try {
-    await supabaseBackend.from('message_logs').insert([entry]);
-  } catch (err: any) {
-    // Expected if table does not exist
+  // Only store in memory cache if not already in memory with identical Automas ID
+  const automasId = extractAutomasTransactionId(logItem);
+  const alreadyInMemory = memoryMessageLogs.some(l => {
+    if (String(l.id) === String(logItem.id)) return true;
+    const exId = extractAutomasTransactionId(l);
+    return Boolean(automasId && exId && automasId === exId);
+  });
+
+  if (!alreadyInMemory) {
+    memoryMessageLogs.unshift(logItem);
+    if (memoryMessageLogs.length > 500) {
+      memoryMessageLogs.pop();
+    }
+    persistLogsToDisk();
   }
+
   return logItem;
 }
 
@@ -1220,10 +1289,40 @@ app.get('/api/automation/status', async (req, res) => {
       dbError = e.message;
     }
 
-    // Combine Supabase logs and in-memory fallback logs
-    const existingIds = new Set(dbLogs.map(l => String(l.id)));
-    const memoryFiltered = memoryMessageLogs.filter(l => !existingIds.has(String(l.id)));
-    const combinedLogs = [...dbLogs, ...memoryFiltered].sort((a, b) => {
+    // Strictly deduplicate logs across Supabase DB records and in-memory cache
+    const seenAutomasIds = new Set<string>();
+    const seenFingerprints = new Set<string>();
+    const uniqueLogs: any[] = [];
+
+    // Prioritize Supabase DB records first, then in-memory logs
+    const allCandidates = [...dbLogs, ...memoryMessageLogs];
+
+    for (const log of allCandidates) {
+      const automasId = extractAutomasTransactionId(log);
+      if (automasId) {
+        if (seenAutomasIds.has(automasId)) {
+          continue; // Skip duplicate record with identical Automas Gateway Transaction ID
+        }
+        seenAutomasIds.add(automasId);
+      }
+
+      // Secondary fingerprint: phone + text snippet + scheduled_date + 15-second window
+      const phone = log.recipient_phone || '';
+      const text = (log.message_content || '').substring(0, 35);
+      const datePart = (log.scheduled_date || log.created_at || '').substring(0, 10);
+      const timeMs = log.created_at ? new Date(log.created_at).getTime() : 0;
+      const timeBucket = Math.floor(timeMs / 15000);
+      const fingerprint = `${phone}|${text}|${datePart}|${timeBucket}`;
+
+      if (seenFingerprints.has(fingerprint)) {
+        continue;
+      }
+      seenFingerprints.add(fingerprint);
+
+      uniqueLogs.push(log);
+    }
+
+    const combinedLogs = uniqueLogs.sort((a, b) => {
       const timeA = new Date(a.created_at || a.scheduled_date || 0).getTime();
       const timeB = new Date(b.created_at || b.scheduled_date || 0).getTime();
       return timeB - timeA;
@@ -1243,6 +1342,20 @@ app.get('/api/automation/status', async (req, res) => {
     const todaySentLogs = sentSmsLogs.filter(isTodayLog);
     const todayFailedLogs = failedSmsLogs.filter(isTodayLog);
 
+    // Compute telecom SMS parts and total costs in BDT
+    let totalSmsParts = 0;
+    let todaySmsParts = 0;
+    for (const log of sentSmsLogs) {
+      const parts = calculateSmsParts(log.message_content || '');
+      totalSmsParts += parts;
+      if (isTodayLog(log)) {
+        todaySmsParts += parts;
+      }
+    }
+
+    const totalSpent = Number((totalSmsParts * automasSmsRate).toFixed(2));
+    const todaySpent = Number((todaySmsParts * automasSmsRate).toFixed(2));
+
     // Grouping by message type for breakdown
     const byType: Record<string, number> = {};
     sentSmsLogs.forEach(l => {
@@ -1251,8 +1364,15 @@ app.get('/api/automation/status', async (req, res) => {
     });
 
     const automasStats = {
+      ratePerSms: automasSmsRate,
+      currency: 'BDT',
+      currencySymbol: '৳',
       totalSent: sentSmsLogs.length,
       todaySent: todaySentLogs.length,
+      totalSmsParts,
+      todaySmsParts,
+      totalSpent,
+      todaySpent,
       todayFailed: todayFailedLogs.length,
       totalFailed: failedSmsLogs.length,
       lastSent: sentSmsLogs.length > 0 ? sentSmsLogs[0] : null,
@@ -1260,7 +1380,8 @@ app.get('/api/automation/status', async (req, res) => {
       gateway: {
         name: 'Automas SMS Gateway',
         status: 'active',
-        senderId: AUTOMAS_SENDER_ID
+        senderId: AUTOMAS_SENDER_ID,
+        rateFormatted: `৳${automasSmsRate.toFixed(2)}/SMS`
       }
     };
 
@@ -1274,6 +1395,26 @@ app.get('/api/automation/status', async (req, res) => {
     });
   } catch (e: any) {
     return res.status(500).json({ error: e.message });
+  }
+});
+
+// API Route: Update Automas SMS Cost Rate
+app.post('/api/automation/rate', (req, res) => {
+  try {
+    const { ratePerSms } = req.body;
+    const numRate = parseFloat(ratePerSms);
+    if (isNaN(numRate) || numRate <= 0) {
+      return res.status(400).json({ success: false, error: 'অনুগ্রহ করে সঠিক রেট প্রদান করুন (যেমন: 0.35)' });
+    }
+    automasSmsRate = Number(numRate.toFixed(2));
+    persistAutomasConfig();
+    return res.json({
+      success: true,
+      ratePerSms: automasSmsRate,
+      message: `Automas প্রতি SMS খরচ ৳${automasSmsRate.toFixed(2)} সফলভাবে সেট করা হয়েছে`
+    });
+  } catch (e: any) {
+    return res.status(500).json({ success: false, error: e.message });
   }
 });
 

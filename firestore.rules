@@ -10,7 +10,7 @@ service cloud.firestore {
     // Document ID: auto-generated
     // Fields:
     //   - url: string (required)
-    //   - category: string (required, enum: Holud, Wedding, Reception, Corporate, Portraits)
+    //   - category: string (required, enum: Holud, Wedding, Reception, Corporate, Portraits, Album)
     //   - createdAt: timestamp (required)
     //
     // Collection: events
@@ -122,7 +122,7 @@ service cloud.firestore {
       return hasRequiredFields(['url', 'category', 'createdAt']) &&
              hasOnlyAllowedFields(['url', 'category', 'createdAt', 'isFeatured']) &&
              isValidUrl(data.url) &&
-             data.category in ['Holud', 'Wedding', 'Reception', 'Corporate', 'Portraits'] &&
+             data.category in ['Holud', 'Wedding', 'Reception', 'Corporate', 'Portraits', 'Album'] &&
              (!('isFeatured' in data) || data.isFeatured is bool) &&
              data.createdAt is timestamp;
     }
@@ -191,6 +191,20 @@ service cloud.firestore {
              (!('order' in data) || data.order is number);
     }
 
+    function isValidAlbum(data) {
+      return hasRequiredFields(['title', 'coverUrl', 'photos', 'createdAt']) &&
+             hasOnlyAllowedFields(['title', 'subtitle', 'coverUrl', 'photos', 'createdAt', 'updatedAt']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 150 &&
+             isValidUrl(data.coverUrl) &&
+             data.photos is list &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidDeletedAlbum(data) {
+      return hasRequiredFields(['deletedAt']) &&
+             data.deletedAt is timestamp;
+    }
+
     // ===============================================================
     // Rules
     // ===============================================================
@@ -199,6 +213,18 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if isAdmin() && isValidPhoto(request.resource.data);
       allow delete: if isAdmin();
+    }
+
+    match /albums/{albumId} {
+      allow read: if true;
+      allow create, update: if isAuthenticated() && isValidAlbum(request.resource.data);
+      allow delete: if isAuthenticated();
+    }
+
+    match /deleted_albums/{albumId} {
+      allow read: if true;
+      allow create, update: if isAuthenticated() && isValidDeletedAlbum(request.resource.data);
+      allow delete: if isAuthenticated();
     }
 
     match /events/{eventId} {

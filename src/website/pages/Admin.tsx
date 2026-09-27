@@ -2,13 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Plus, Trash2, Image as ImageIcon, Video, Calendar, 
-  LogOut, LogIn, Shield, CheckCircle2, AlertCircle, Loader2, Upload, Star
+  LogOut, LogIn, Shield, CheckCircle2, AlertCircle, Loader2, Upload, Star,
+  BookOpen, FolderHeart, Layers, X, Edit2
 } from 'lucide-react';
 import { 
   signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword
 } from 'firebase/auth';
 import { 
-  collection, addDoc, deleteDoc, updateDoc, doc, onSnapshot, 
+  collection, addDoc, deleteDoc, updateDoc, setDoc, doc, onSnapshot, 
   query, orderBy, serverTimestamp, getDocs 
 } from 'firebase/firestore';
 import { ref, uploadBytes, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
@@ -16,15 +17,17 @@ import imageCompression from 'browser-image-compression';
 import { websiteContent } from '../../data/content';
 import { TeamMember } from '../../types';
 import { auth, db, storage, handleFirestoreError, OperationType } from '../../lib/firebase';
+import { Album, initialRealAlbums, combineAlbums, markAlbumDeletedLocally, getDeletedAlbumIds } from '../../data/realAlbums';
 import { useAuth } from '../../lib/AuthContext';
 import ImageCropperModal from '../components/ImageCropperModal';
 
-type Tab = 'photos' | 'featured' | 'events' | 'films' | 'hero' | 'about' | 'team';
+type Tab = 'photos' | 'albums' | 'featured' | 'events' | 'films' | 'hero' | 'about' | 'team';
 
 export default function Admin() {
   const { user, role, loading: authLoading } = useAuth();
   const [activeTab, setActiveTab] = useState<Tab>('photos');
   const [photos, setPhotos] = useState<any[]>([]);
+  const [albums, setAlbums] = useState<Album[]>([]);
   const [events, setEvents] = useState<any[]>([]);
   const [films, setFilms] = useState<any[]>([]);
   const [heroSlides, setHeroSlides] = useState<any[]>([]);
@@ -41,6 +44,19 @@ export default function Admin() {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [optimizing, setOptimizing] = useState(false);
   const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
+
+  // Albums state
+  const [albumForm, setAlbumForm] = useState({
+    title: '',
+    subtitle: '',
+    coverUrl: '',
+    photoUrlsText: '',
+  });
+  const [selectedCoverFile, setSelectedCoverFile] = useState<File | null>(null);
+  const [selectedAlbumFiles, setSelectedAlbumFiles] = useState<File[]>([]);
+  const [managingAlbum, setManagingAlbum] = useState<Album | null>(null);
+  const [addMoreFiles, setAddMoreFiles] = useState<File[]>([]);
+  const [addMoreUrlsText, setAddMoreUrlsText] = useState('');
 
   const CLOUDINARY_CLOUD_NAME = 'dm5cs8e5b';
   const CLOUDINARY_UPLOAD_PRESET = 'Chitroborno';
@@ -89,6 +105,35 @@ export default function Admin() {
       (err) => handleFirestoreError(err, OperationType.GET, 'photos')
     );
 
+    let latestDeletedIds = getDeletedAlbumIds();
+    let latestFsAlbums: Album[] = [];
+
+    const updateAdminAlbums = () => {
+      setAlbums(combineAlbums(latestFsAlbums, latestDeletedIds));
+    };
+
+    const unsubAlbums = onSnapshot(
+      query(collection(db, 'albums'), orderBy('createdAt', 'desc')),
+      (snapshot) => {
+        latestFsAlbums = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Album[];
+        updateAdminAlbums();
+      },
+      (err) => handleFirestoreError(err, OperationType.GET, 'albums')
+    );
+
+    const unsubDeletedAlbums = onSnapshot(
+      collection(db, 'deleted_albums'),
+      (snapshot) => {
+        const ids = new Set([
+          ...Array.from(getDeletedAlbumIds()),
+          ...snapshot.docs.map(d => d.id)
+        ]);
+        latestDeletedIds = ids;
+        updateAdminAlbums();
+      },
+      (err) => handleFirestoreError(err, OperationType.GET, 'deleted_albums')
+    );
+
     const unsubEvents = onSnapshot(
       query(collection(db, 'events'), orderBy('createdAt', 'desc')),
       (snapshot) => setEvents(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))),
@@ -135,6 +180,8 @@ export default function Admin() {
 
     return () => {
       unsubPhotos();
+      unsubAlbums();
+      unsubDeletedAlbums();
       unsubEvents();
       unsubFilms();
       unsubHero();
@@ -277,6 +324,178 @@ export default function Admin() {
     } catch (err: any) {
       console.error('Error toggling featured:', err);
       setError(err?.message || 'Failed to update photo');
+    }
+  };
+
+  const addAlbum = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (!albumForm.title.trim()) {
+      showMessage('Please provide an album title', 'error');
+      return;
+    }
+    if (!selectedCoverFile && !albumForm.coverUrl.trim()) {
+      showMessage('Please provide a cover photo (file or URL)', 'error');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      if (!auth.currentUser) {
+        throw new Error('You must be logged in to create albums');
+      }
+
+      // 1. Upload cover if file provided
+      let finalCoverUrl = albumForm.coverUrl.trim();
+      if (selectedCoverFile) {
+        setOptimizing(true);
+        let fileToUpload = selectedCoverFile;
+        try {
+          fileToUpload = await imageCompression(selectedCoverFile, {
+            maxSizeMB: 1,
+            maxWidthOrHeight: 2560,
+            useWebWorker: true,
+            initialQuality: 0.85
+          });
+        } catch (e) {}
+        setOptimizing(false);
+        finalCoverUrl = await uploadToCloudinary(fileToUpload);
+      }
+
+      // 2. Upload album photos if files provided
+      const finalPhotos: string[] = [];
+      if (selectedAlbumFiles.length > 0) {
+        const total = selectedAlbumFiles.length;
+        for (let i = 0; i < total; i++) {
+          setUploadProgress(Math.round(((i + 1) / total) * 100));
+          let fileToUpload = selectedAlbumFiles[i];
+          try {
+            fileToUpload = await imageCompression(fileToUpload, {
+              maxSizeMB: 0.8,
+              maxWidthOrHeight: 2560,
+              useWebWorker: true,
+              initialQuality: 0.85
+            });
+          } catch (e) {}
+          const url = await uploadToCloudinary(fileToUpload);
+          finalPhotos.push(url);
+        }
+      }
+
+      // Also include any URLs pasted into photoUrlsText
+      if (albumForm.photoUrlsText.trim()) {
+        const urls = albumForm.photoUrlsText
+          .split(/[\n,]+/)
+          .map(u => u.trim())
+          .filter(u => u.startsWith('http://') || u.startsWith('https://'));
+        finalPhotos.push(...urls);
+      }
+
+      if (finalPhotos.length === 0 && finalCoverUrl) {
+        finalPhotos.push(finalCoverUrl);
+      }
+
+      await addDoc(collection(db, 'albums'), {
+        title: albumForm.title.trim().toUpperCase(),
+        subtitle: albumForm.subtitle.trim() || 'Wedding Story',
+        coverUrl: finalCoverUrl,
+        photos: finalPhotos,
+        createdAt: serverTimestamp()
+      });
+
+      setAlbumForm({ title: '', subtitle: '', coverUrl: '', photoUrlsText: '' });
+      setSelectedCoverFile(null);
+      setSelectedAlbumFiles([]);
+      showMessage(`Album "${albumForm.title.toUpperCase()}" created with ${finalPhotos.length} photos!`, 'success');
+    } catch (err: any) {
+      console.error('Error adding album:', err);
+      setError(err?.message || 'Failed to create album');
+    } finally {
+      setLoading(false);
+      setOptimizing(false);
+      setUploadProgress(null);
+    }
+  };
+
+  const handleAddPhotosToExistingAlbum = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!managingAlbum) return;
+    setError(null);
+    if (addMoreFiles.length === 0 && !addMoreUrlsText.trim()) {
+      showMessage('Please select photos or enter URLs to add', 'error');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const newUrls: string[] = [];
+      if (addMoreFiles.length > 0) {
+        const total = addMoreFiles.length;
+        for (let i = 0; i < total; i++) {
+          setUploadProgress(Math.round(((i + 1) / total) * 100));
+          let fileToUpload = addMoreFiles[i];
+          try {
+            fileToUpload = await imageCompression(fileToUpload, {
+              maxSizeMB: 0.8,
+              maxWidthOrHeight: 2560,
+              useWebWorker: true,
+              initialQuality: 0.85
+            });
+          } catch (e) {}
+          const url = await uploadToCloudinary(fileToUpload);
+          newUrls.push(url);
+        }
+      }
+
+      if (addMoreUrlsText.trim()) {
+        const urls = addMoreUrlsText
+          .split(/[\n,]+/)
+          .map(u => u.trim())
+          .filter(u => u.startsWith('http://') || u.startsWith('https://'));
+        newUrls.push(...urls);
+      }
+
+      const updatedPhotos = [...(managingAlbum.photos || []), ...newUrls];
+      
+      await setDoc(doc(db, 'albums', managingAlbum.id), {
+        title: managingAlbum.title,
+        subtitle: managingAlbum.subtitle || 'Wedding Story',
+        coverUrl: managingAlbum.coverUrl,
+        photos: updatedPhotos,
+        createdAt: managingAlbum.createdAt || serverTimestamp(),
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+
+      setManagingAlbum({ ...managingAlbum, photos: updatedPhotos });
+      setAddMoreFiles([]);
+      setAddMoreUrlsText('');
+      showMessage(`Added ${newUrls.length} photos to "${managingAlbum.title}"!`, 'success');
+    } catch (err: any) {
+      console.error('Error adding photos to album:', err);
+      setError(err?.message || 'Failed to add photos to album');
+    } finally {
+      setLoading(false);
+      setUploadProgress(null);
+    }
+  };
+
+  const handleDeletePhotoFromAlbum = async (photoIndex: number) => {
+    if (!managingAlbum) return;
+    try {
+      const updatedPhotos = managingAlbum.photos.filter((_, idx) => idx !== photoIndex);
+      await setDoc(doc(db, 'albums', managingAlbum.id), {
+        title: managingAlbum.title,
+        subtitle: managingAlbum.subtitle || 'Wedding Story',
+        coverUrl: managingAlbum.coverUrl,
+        photos: updatedPhotos,
+        createdAt: managingAlbum.createdAt || serverTimestamp(),
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+      setManagingAlbum({ ...managingAlbum, photos: updatedPhotos });
+      showMessage('Photo removed from album', 'success');
+    } catch (err: any) {
+      console.error('Error deleting photo from album:', err);
+      setError('Failed to remove photo');
     }
   };
 
@@ -503,8 +722,35 @@ export default function Admin() {
     console.log(`Confirming delete for: ${col}/${id}`);
     setError(null);
     try {
-      const docRef = doc(db, col, id);
-      await deleteDoc(docRef);
+      if (col === 'albums') {
+        // 1. Mark in localStorage immediately for instant local deletion
+        markAlbumDeletedLocally(id);
+
+        // 2. Persist tombstone in Firestore deleted_albums so it stays deleted across all devices
+        try {
+          await setDoc(doc(db, 'deleted_albums', id), {
+            deletedAt: serverTimestamp()
+          });
+        } catch (delErr) {
+          console.warn('Could not record to deleted_albums in Firestore:', delErr);
+        }
+
+        // 3. Delete from albums collection in Firestore if it exists there
+        try {
+          await deleteDoc(doc(db, 'albums', id));
+        } catch (delErr) {
+          console.warn('Could not delete from albums collection:', delErr);
+        }
+
+        // 4. Update local state immediately
+        setAlbums(prev => prev.filter(a => a.id !== id));
+      } else {
+        const docRef = doc(db, col, id);
+        await deleteDoc(docRef);
+      }
+      if (managingAlbum?.id === id) {
+        setManagingAlbum(null);
+      }
       console.log(`Successfully deleted ${col}/${id}`);
       showMessage('Item deleted successfully!', 'success');
     } catch (err: any) {
@@ -659,7 +905,8 @@ export default function Admin() {
         <div className="flex gap-4 mb-12 overflow-x-auto pb-2">
           {[
             { id: 'photos', label: 'Photos', icon: ImageIcon },
-            { id: 'featured', label: 'Featured', icon: ImageIcon },
+            { id: 'albums', label: 'Albums', icon: BookOpen },
+            { id: 'featured', label: 'Featured', icon: Star },
             { id: 'events', label: 'Events', icon: Calendar },
             { id: 'films', label: 'Films', icon: Video },
             { id: 'hero', label: 'Hero Slides', icon: ImageIcon },
@@ -688,7 +935,7 @@ export default function Admin() {
             <div className="bg-zinc-900/50 p-8 rounded-2xl border border-white/10 sticky top-32">
               <h2 className="text-xl font-bold mb-6 flex items-center gap-2">
                 <Plus className="w-5 h-5 text-orange-500" />
-                Add New {activeTab === 'hero' ? 'Hero Slide' : activeTab === 'about' ? 'About Photo' : activeTab === 'team' ? 'Team Member' : activeTab.charAt(0).toUpperCase() + activeTab.slice(1, -1)}
+                Add New {activeTab === 'hero' ? 'Hero Slide' : activeTab === 'about' ? 'About Photo' : activeTab === 'team' ? 'Team Member' : activeTab === 'albums' ? 'Album' : activeTab.charAt(0).toUpperCase() + activeTab.slice(1, -1)}
               </h2>
 
       {activeTab === 'photos' && (
@@ -780,10 +1027,10 @@ export default function Admin() {
                       onChange={e => setPhotoForm({ ...photoForm, category: e.target.value })}
                       className="w-full bg-black border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-orange-500"
                     >
+                      <option>Album</option>
                       <option>Holud</option>
                       <option>Wedding</option>
                       <option>Reception</option>
-                      <option>Corporate</option>
                       <option>Portraits</option>
                     </select>
                   </div>
@@ -805,6 +1052,208 @@ export default function Admin() {
                                 ? `Uploading ${Math.round(uploadProgress)}%` 
                                 : 'Processing...')) 
                         : 'Add Photo'}
+                    </span>
+                  </button>
+                </form>
+              )}
+
+              {activeTab === 'albums' && (
+                <form onSubmit={addAlbum} className="space-y-4">
+                  <div>
+                    <label className="block text-sm text-gray-400 mb-2">
+                      Album Title <span className="text-orange-500">*</span>
+                    </label>
+                    <input 
+                      type="text"
+                      required
+                      value={albumForm.title}
+                      onChange={e => setAlbumForm({ ...albumForm, title: e.target.value })}
+                      className="w-full bg-black border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-orange-500 uppercase font-semibold"
+                      placeholder="e.g. NAFIA & ALVI"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm text-gray-400 mb-2">
+                      Subtitle / Event Type (Optional)
+                    </label>
+                    <input 
+                      type="text"
+                      value={albumForm.subtitle}
+                      onChange={e => setAlbumForm({ ...albumForm, subtitle: e.target.value })}
+                      className="w-full bg-black border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-orange-500"
+                      placeholder="e.g. Wedding Story"
+                    />
+                  </div>
+
+                  {/* Cover Photo */}
+                  <div>
+                    <label className="block text-sm text-gray-400 mb-2">
+                      Cover Photo <span className="text-orange-500">*</span>
+                    </label>
+                    <div className="relative group">
+                      <input 
+                        type="file"
+                        accept="image/*"
+                        onChange={e => {
+                          const file = e.target.files?.[0] || null;
+                          setSelectedCoverFile(file);
+                        }}
+                        className="hidden"
+                        id="album-cover-upload"
+                      />
+                      <label 
+                        htmlFor="album-cover-upload"
+                        className="flex flex-col items-center justify-center w-full min-h-[110px] bg-black border-2 border-dashed border-white/10 rounded-xl cursor-pointer hover:border-orange-500/50 transition-all p-3"
+                      >
+                        {selectedCoverFile ? (
+                          <div className="text-center w-full flex flex-col items-center">
+                            <img 
+                              src={URL.createObjectURL(selectedCoverFile)} 
+                              alt="Cover Preview" 
+                              className="h-20 w-32 object-cover rounded-lg mb-2 shadow"
+                            />
+                            <p className="text-xs text-white truncate max-w-[200px]">{selectedCoverFile.name}</p>
+                            <button 
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setSelectedCoverFile(null);
+                              }}
+                              className="mt-1 text-[10px] text-red-500 hover:text-red-400 underline cursor-pointer"
+                            >
+                              Remove Cover
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="text-center">
+                            <Upload className="w-6 h-6 text-gray-500 mx-auto mb-1" />
+                            <p className="text-xs text-gray-400">Click to upload cover photo</p>
+                          </div>
+                        )}
+                      </label>
+                    </div>
+                    {!selectedCoverFile && (
+                      <input 
+                        type="url"
+                        value={albumForm.coverUrl}
+                        onChange={e => setAlbumForm({ ...albumForm, coverUrl: e.target.value })}
+                        className="w-full bg-black border border-white/10 rounded-xl px-4 py-2 mt-2 text-xs text-white focus:outline-none focus:border-orange-500"
+                        placeholder="Or enter cover photo URL (https://...)"
+                      />
+                    )}
+                  </div>
+
+                  {/* Album Gallery Photos */}
+                  <div>
+                    <label className="block text-sm text-gray-400 mb-2">
+                      Photos Inside Album (Multiple)
+                    </label>
+                    <div className="relative group">
+                      <input 
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={e => {
+                          const files = Array.from(e.target.files || []);
+                          setSelectedAlbumFiles(prev => [...prev, ...files]);
+                        }}
+                        className="hidden"
+                        id="album-photos-upload"
+                      />
+                      <label 
+                        htmlFor="album-photos-upload"
+                        className="flex flex-col items-center justify-center w-full min-h-[110px] bg-black border-2 border-dashed border-white/10 rounded-xl cursor-pointer hover:border-orange-500/50 transition-all p-3"
+                      >
+                        {selectedAlbumFiles.length > 0 ? (
+                          <div className="w-full text-center">
+                            <p className="text-sm font-semibold text-orange-400 mb-2">
+                              {selectedAlbumFiles.length} photo(s) selected
+                            </p>
+                            <div className="flex flex-wrap gap-1.5 justify-center max-h-24 overflow-y-auto p-1">
+                              {selectedAlbumFiles.map((file, idx) => (
+                                <div key={idx} className="relative group/thumb">
+                                  <img 
+                                    src={URL.createObjectURL(file)} 
+                                    alt="preview" 
+                                    className="w-10 h-10 object-cover rounded"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      setSelectedAlbumFiles(prev => prev.filter((_, i) => i !== idx));
+                                    }}
+                                    className="absolute -top-1 -right-1 bg-red-600 text-white rounded-full w-4 h-4 flex items-center justify-center text-[10px]"
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                            <button 
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setSelectedAlbumFiles([]);
+                              }}
+                              className="mt-2 text-[10px] text-red-500 hover:text-red-400 underline block mx-auto cursor-pointer"
+                            >
+                              Clear All
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="text-center">
+                            <Upload className="w-6 h-6 text-gray-500 mx-auto mb-1" />
+                            <p className="text-xs text-gray-400">Click to select photos for inside album</p>
+                            <p className="text-[10px] text-gray-600 mt-0.5">Select multiple images at once</p>
+                          </div>
+                        )}
+                      </label>
+                    </div>
+
+                    <div className="mt-2">
+                      <label className="block text-[11px] text-gray-500 mb-1">Or paste image URLs (one per line):</label>
+                      <textarea
+                        value={albumForm.photoUrlsText}
+                        onChange={e => setAlbumForm({ ...albumForm, photoUrlsText: e.target.value })}
+                        className="w-full bg-black border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-orange-500"
+                        rows={2}
+                        placeholder="https://example.com/photo1.jpg&#10;https://example.com/photo2.jpg"
+                      />
+                    </div>
+                  </div>
+
+                  <button 
+                    disabled={loading}
+                    type="submit"
+                    className="w-full bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white py-3 rounded-xl font-medium transition-colors relative overflow-hidden cursor-pointer"
+                  >
+                    {loading && uploadProgress !== null && (
+                      <div 
+                        className="absolute inset-0 bg-orange-600 transition-all duration-300" 
+                        style={{ width: `${uploadProgress}%`, opacity: 0.5 }}
+                      />
+                    )}
+                    <span className="relative z-10 flex items-center justify-center gap-2">
+                      {loading ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          {optimizing 
+                            ? 'Optimizing Photos...' 
+                            : (uploadProgress !== null 
+                                ? `Uploading ${uploadProgress}%` 
+                                : 'Saving Album...')}
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="w-4 h-4" />
+                          Create Album
+                        </>
+                      )}
                     </span>
                   </button>
                 </form>
@@ -1295,6 +1744,66 @@ export default function Admin() {
                 </div>
               ))}
 
+              {activeTab === 'albums' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-white/10">
+                    <h3 className="text-lg font-bold text-white">All Albums ({albums.length})</h3>
+                    <p className="text-xs text-gray-400">Click &apos;Manage Photos&apos; to view or add photos inside any album</p>
+                  </div>
+
+                  {albums.length === 0 ? (
+                    <div className="py-16 text-center text-gray-500">
+                      <p className="text-base text-gray-400">No albums yet</p>
+                      <p className="text-xs text-gray-600 mt-1">Use the form on the left to create your first album</p>
+                    </div>
+                  ) : (
+                    albums.map(album => (
+                      <div 
+                        key={album.id} 
+                        className="bg-zinc-900/40 p-4 rounded-2xl border border-white/5 flex flex-col sm:flex-row sm:items-center gap-4 hover:border-white/15 transition-all"
+                      >
+                        <img 
+                          src={album.coverUrl} 
+                          alt={album.title} 
+                          className="w-full sm:w-32 h-24 object-cover rounded-xl border border-white/10" 
+                        />
+                        <div className="flex-grow">
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="px-2.5 py-0.5 bg-orange-500/10 text-orange-400 text-xs rounded-full font-medium">
+                              {album.photos?.length || 0} Photos
+                            </span>
+                            {album.subtitle && (
+                              <span className="text-xs text-gray-400">
+                                • {album.subtitle}
+                              </span>
+                            )}
+                          </div>
+                          <h4 className="text-base font-bold text-white uppercase tracking-wider">
+                            {album.title}
+                          </h4>
+                        </div>
+                        <div className="flex items-center gap-2 self-end sm:self-center">
+                          <button
+                            onClick={() => setManagingAlbum(album)}
+                            className="flex items-center gap-1.5 px-4 py-2 bg-zinc-800 hover:bg-orange-500 text-white rounded-xl text-xs font-semibold transition-all cursor-pointer shadow-md hover:shadow-orange-500/20"
+                          >
+                            <ImageIcon className="w-4 h-4" />
+                            Manage Photos ({album.photos?.length || 0})
+                          </button>
+                          <button 
+                            onClick={() => deleteItem('albums', album.id)}
+                            className="p-2.5 text-gray-500 hover:text-red-500 hover:bg-red-500/10 rounded-xl transition-all cursor-pointer"
+                            title="Delete Album"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+
               {activeTab === 'featured' && photos.filter(p => p.isFeatured).map(photo => (
                 <div key={photo.id} className="bg-zinc-900/30 p-4 rounded-2xl border border-white/5 flex items-center gap-6">
                   <img src={photo.url} alt="" className="w-24 h-24 object-cover rounded-xl" />
@@ -1435,6 +1944,176 @@ export default function Admin() {
           </div>
         </div>
       </div>
+      {/* Manage Album Photos Modal */}
+      <AnimatePresence>
+        {managingAlbum && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              className="bg-zinc-900 border border-white/15 rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden"
+            >
+              {/* Modal Header */}
+              <div className="p-6 border-b border-white/10 flex items-center justify-between bg-zinc-900/90">
+                <div>
+                  <span className="text-xs font-bold text-orange-500 uppercase tracking-widest">
+                    {managingAlbum.subtitle || "Wedding Album"}
+                  </span>
+                  <h3 className="text-xl font-bold text-white uppercase tracking-wider mt-0.5">
+                    {managingAlbum.title}
+                  </h3>
+                  <p className="text-xs text-gray-400 mt-0.5">
+                    {managingAlbum.photos?.length || 0} photos currently in this album
+                  </p>
+                </div>
+                <button 
+                  onClick={() => {
+                    setManagingAlbum(null);
+                    setAddMoreFiles([]);
+                    setAddMoreUrlsText('');
+                  }}
+                  className="p-2 text-gray-400 hover:text-white rounded-full bg-white/5 hover:bg-white/10 transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="p-6 overflow-y-auto space-y-6 flex-1">
+                {/* Add More Photos Section */}
+                <div className="bg-black/60 p-5 rounded-xl border border-white/10">
+                  <h4 className="text-sm font-bold text-white mb-2 flex items-center gap-2">
+                    <Plus className="w-4 h-4 text-orange-500" />
+                    Add More Photos to this Album
+                  </h4>
+                  <form onSubmit={handleAddPhotosToExistingAlbum} className="space-y-3">
+                    <div>
+                      <input 
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={e => {
+                          const files = Array.from(e.target.files || []);
+                          setAddMoreFiles(prev => [...prev, ...files]);
+                        }}
+                        className="hidden"
+                        id="add-more-photos-upload"
+                      />
+                      <label 
+                        htmlFor="add-more-photos-upload"
+                        className="flex flex-col items-center justify-center w-full min-h-[90px] bg-zinc-900/80 border border-dashed border-white/20 rounded-xl cursor-pointer hover:border-orange-500/50 transition-all p-3"
+                      >
+                        {addMoreFiles.length > 0 ? (
+                          <div className="text-center">
+                            <p className="text-xs font-bold text-orange-400">
+                              {addMoreFiles.length} new photo(s) selected
+                            </p>
+                            <p className="text-[10px] text-gray-400 mt-1">Click to select more or upload below</p>
+                          </div>
+                        ) : (
+                          <div className="text-center">
+                            <Upload className="w-5 h-5 text-gray-400 mx-auto mb-1" />
+                            <p className="text-xs text-gray-300">Click to upload photos from device</p>
+                            <p className="text-[10px] text-gray-500 mt-0.5">You can select multiple photos at once</p>
+                          </div>
+                        )}
+                      </label>
+                    </div>
+
+                    <div>
+                      <textarea
+                        value={addMoreUrlsText}
+                        onChange={e => setAddMoreUrlsText(e.target.value)}
+                        className="w-full bg-zinc-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-orange-500"
+                        rows={2}
+                        placeholder="Or paste photo URLs (one per line)"
+                      />
+                    </div>
+
+                    {(addMoreFiles.length > 0 || addMoreUrlsText.trim()) && (
+                      <button
+                        disabled={loading}
+                        type="submit"
+                        className="w-full bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white py-2.5 rounded-xl text-xs font-bold transition-all relative overflow-hidden cursor-pointer"
+                      >
+                        {loading && uploadProgress !== null && (
+                          <div 
+                            className="absolute inset-0 bg-orange-600 transition-all duration-300" 
+                            style={{ width: `${uploadProgress}%`, opacity: 0.5 }}
+                          />
+                        )}
+                        <span className="relative z-10 flex items-center justify-center gap-2">
+                          {loading ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              Uploading {uploadProgress !== null ? `${uploadProgress}%` : '...'}
+                            </>
+                          ) : (
+                            `Upload & Add ${addMoreFiles.length || 'new'} Photos`
+                          )}
+                        </span>
+                      </button>
+                    )}
+                  </form>
+                </div>
+
+                {/* Existing Photos Grid */}
+                <div>
+                  <h4 className="text-sm font-bold text-white mb-3">
+                    Current Album Photos ({managingAlbum.photos?.length || 0})
+                  </h4>
+                  {(!managingAlbum.photos || managingAlbum.photos.length === 0) ? (
+                    <p className="text-xs text-gray-500 py-6 text-center">No photos in this album yet.</p>
+                  ) : (
+                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 max-h-[380px] overflow-y-auto p-1">
+                      {managingAlbum.photos.map((url, idx) => (
+                        <div 
+                          key={idx}
+                          className="group relative aspect-square bg-black rounded-lg overflow-hidden border border-white/10 shadow"
+                        >
+                          <img 
+                            src={url} 
+                            alt={`photo ${idx + 1}`}
+                            className="w-full h-full object-cover" 
+                          />
+                          <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <button
+                              onClick={() => handleDeletePhotoFromAlbum(idx)}
+                              className="p-2 bg-red-600 hover:bg-red-700 text-white rounded-full transition-colors cursor-pointer shadow-lg"
+                              title="Remove photo from album"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                          <span className="absolute bottom-1 left-1 bg-black/70 text-[9px] text-gray-300 px-1.5 py-0.5 rounded">
+                            #{idx + 1}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="p-4 border-t border-white/10 bg-zinc-900/90 flex justify-end">
+                <button
+                  onClick={() => {
+                    setManagingAlbum(null);
+                    setAddMoreFiles([]);
+                    setAddMoreUrlsText('');
+                  }}
+                  className="px-5 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
       {/* Delete Confirmation Modal */}
       {itemToDelete && (
         <div className="fixed inset-0 z-[100] bg-black/90 flex items-center justify-center p-4 backdrop-blur-sm">

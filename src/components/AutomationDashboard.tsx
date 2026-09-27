@@ -25,7 +25,8 @@ import {
   Megaphone,
   CheckSquare,
   Square,
-  Filter
+  Filter,
+  Coins
 } from 'lucide-react';
 import { StorageService } from '../../services/storageService';
 import { 
@@ -34,7 +35,10 @@ import {
   generateChitrobornoWhatsAppUrl,
   CHITROBORNO_DEFAULT_WHATSAPP,
   DEFAULT_TEMPLATES, 
-  renderTemplate 
+  renderTemplate,
+  calculateSmsParts,
+  calculateSmsCost,
+  DEFAULT_AUTOMAS_RATE_PER_SMS
 } from '../../services/automationUtils';
 import { BookingData, WorkerAssignment, User, AutomationQueueItem, MessageLog } from '../../types';
 
@@ -81,6 +85,11 @@ export const AutomationDashboard: React.FC<AutomationDashboardProps> = ({ onSele
   const [broadcastProgress, setBroadcastProgress] = useState<{ total: number; current: number; sent: number; failed: number } | null>(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [broadcastResultSummary, setBroadcastResultSummary] = useState<{ total: number; sent: number; failed: number } | null>(null);
+
+  // Automas Cost Rate Modal State
+  const [showRateModal, setShowRateModal] = useState(false);
+  const [rateInput, setRateInput] = useState('0.35');
+  const [savingRate, setSavingRate] = useState(false);
 
   // Template Editing State
   const [customTemplates, setCustomTemplates] = useState<Record<string, string>>(() => {
@@ -445,6 +454,35 @@ export const AutomationDashboard: React.FC<AutomationDashboardProps> = ({ onSele
     }
   };
 
+  const handleUpdateRate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const num = parseFloat(rateInput);
+    if (isNaN(num) || num <= 0) {
+      setStatusMessage({ type: 'error', text: 'অনুগ্রহ করে সঠিক রেট লিখুন (যেমন: 0.35)' });
+      return;
+    }
+    setSavingRate(true);
+    try {
+      const res = await fetch('/api/automation/rate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ratePerSms: num })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setStatusMessage({ type: 'success', text: data.message });
+        setShowRateModal(false);
+        await loadData();
+      } else {
+        setStatusMessage({ type: 'error', text: data.error || 'রেট আপডেট ব্যর্থ হয়েছে' });
+      }
+    } catch (err: any) {
+      setStatusMessage({ type: 'error', text: err.message });
+    } finally {
+      setSavingRate(false);
+    }
+  };
+
   // Preset Broadcast Templates
   const BROADCAST_PRESETS = [
     {
@@ -786,20 +824,52 @@ export const AutomationDashboard: React.FC<AutomationDashboardProps> = ({ onSele
     const todaySent = sentLogs.filter(isToday);
     const todayFailed = failedLogs.filter(isToday);
 
+    const ratePerSms = typeof serverAutomas?.ratePerSms === 'number'
+      ? serverAutomas.ratePerSms
+      : DEFAULT_AUTOMAS_RATE_PER_SMS;
+
+    let computedTotalParts = 0;
+    let computedTodayParts = 0;
+    for (const log of sentLogs) {
+      const parts = calculateSmsParts(log.message_content);
+      computedTotalParts += parts;
+      if (isToday(log)) {
+        computedTodayParts += parts;
+      }
+    }
+
+    const totalSmsParts = typeof serverAutomas?.totalSmsParts === 'number'
+      ? serverAutomas.totalSmsParts
+      : computedTotalParts;
+
+    const todaySmsParts = typeof serverAutomas?.todaySmsParts === 'number'
+      ? serverAutomas.todaySmsParts
+      : computedTodayParts;
+
+    const totalSpent = typeof serverAutomas?.totalSpent === 'number'
+      ? serverAutomas.totalSpent
+      : Number((totalSmsParts * ratePerSms).toFixed(2));
+
+    const todaySpent = typeof serverAutomas?.todaySpent === 'number'
+      ? serverAutomas.todaySpent
+      : Number((todaySmsParts * ratePerSms).toFixed(2));
+
+    const rateFormatted = serverAutomas?.gateway?.rateFormatted || `৳${ratePerSms.toFixed(2)}/SMS`;
+
     const totalSent = serverAutomas?.totalSent !== undefined 
-      ? Math.max(serverAutomas.totalSent, sentLogs.length) 
+      ? serverAutomas.totalSent 
       : sentLogs.length;
 
     const todaySentCount = serverAutomas?.todaySent !== undefined 
-      ? Math.max(serverAutomas.todaySent, todaySent.length) 
+      ? serverAutomas.todaySent 
       : todaySent.length;
 
     const totalFailed = serverAutomas?.totalFailed !== undefined 
-      ? Math.max(serverAutomas.totalFailed, failedLogs.length) 
+      ? serverAutomas.totalFailed 
       : failedLogs.length;
 
     const todayFailedCount = serverAutomas?.todayFailed !== undefined 
-      ? Math.max(serverAutomas.todayFailed, todayFailed.length) 
+      ? serverAutomas.todayFailed 
       : todayFailed.length;
 
     const byType: Record<string, number> = serverAutomas?.byType ? { ...serverAutomas.byType } : {};
@@ -813,6 +883,12 @@ export const AutomationDashboard: React.FC<AutomationDashboardProps> = ({ onSele
     const lastSentLog = sentLogs[0] || serverAutomas?.lastSent || null;
 
     return {
+      ratePerSms,
+      rateFormatted,
+      totalSmsParts,
+      todaySmsParts,
+      totalSpent,
+      todaySpent,
       totalSent,
       todaySent: todaySentCount,
       totalFailed,
@@ -823,27 +899,6 @@ export const AutomationDashboard: React.FC<AutomationDashboardProps> = ({ onSele
       failedLogs
     };
   }, [serverStatus, logs, todayStr]);
-
-  // Filtered Logs for Tab 3 (Logs)
-  const filteredLogs = useMemo(() => {
-    return logs.filter(log => {
-      const isSms = (log.channel || 'sms') === 'sms';
-      const isSent = log.status === 'sent';
-      const isFailed = log.status === 'failed';
-      const isToday = log.scheduled_date === todayStr || (log.created_at && String(log.created_at).startsWith(todayStr));
-
-      if (logFilter === 'automas_sent') {
-        return isSms && isSent;
-      }
-      if (logFilter === 'today') {
-        return isToday && isSms;
-      }
-      if (logFilter === 'failed') {
-        return isFailed;
-      }
-      return true; // 'all'
-    });
-  }, [logs, logFilter, todayStr]);
 
   // Extract Automas Gateway ID helper
   const getAutomasId = (log: any) => {
@@ -860,6 +915,45 @@ export const AutomationDashboard: React.FC<AutomationDashboardProps> = ({ onSele
     if (resp.id) return resp.id;
     return null;
   };
+
+  // Filtered Logs for Tab 3 (Logs) - strictly deduplicated
+  const filteredLogs = useMemo(() => {
+    const list = logs.filter(log => {
+      const isSms = (log.channel || 'sms') === 'sms';
+      const isSent = log.status === 'sent';
+      const isFailed = log.status === 'failed';
+      const isToday = log.scheduled_date === todayStr || (log.created_at && String(log.created_at).startsWith(todayStr));
+
+      if (logFilter === 'automas_sent') {
+        return isSms && isSent;
+      }
+      if (logFilter === 'today') {
+        return isToday && isSms;
+      }
+      if (logFilter === 'failed') {
+        return isFailed;
+      }
+      return true; // 'all'
+    });
+
+    const seenIds = new Set<string>();
+    const seenFp = new Set<string>();
+    const deduplicated: MessageLog[] = [];
+
+    for (const log of list) {
+      const aId = getAutomasId(log);
+      if (aId) {
+        if (seenIds.has(String(aId))) continue;
+        seenIds.add(String(aId));
+      }
+      const fp = `${log.recipient_phone}|${log.message_content?.substring(0, 30)}|${(log.scheduled_date || log.created_at || '').substring(0, 10)}`;
+      if (seenFp.has(fp)) continue;
+      seenFp.add(fp);
+      deduplicated.push(log);
+    }
+
+    return deduplicated;
+  }, [logs, logFilter, todayStr]);
 
   const getMessageTypeBadge = (type: string) => {
     switch (type) {
@@ -907,6 +1001,35 @@ export const AutomationDashboard: React.FC<AutomationDashboardProps> = ({ onSele
             <p className="text-[11px] sm:text-xs text-gray-500">
               সকাল ৯টায় অটো রিমাইন্ডার • এসএমএস ও হোয়াটসঅ্যাপ সুবিধা • কাস্টম টেমপ্লেট
             </p>
+
+            {/* ALWAYS VISIBLE: Automas Rate & Cost Breakdown Bar */}
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap pt-1 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setRateInput(String(automasSummary.ratePerSms));
+                  setShowRateModal(true);
+                }}
+                className="inline-flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 px-2 py-1 rounded-lg font-bold transition cursor-pointer shadow-2xs group"
+                title="Automas প্রতি SMS চার্জ রেট পরিবর্তন করতে ক্লিক করুন"
+              >
+                <Coins size={13} className="text-amber-600 shrink-0" />
+                <span>চার্জ: <strong>৳{automasSummary.ratePerSms.toFixed(2)}</strong>/SMS</span>
+                <span className="text-[10px] bg-amber-200/80 text-amber-900 px-1 py-0.2 rounded font-normal group-hover:bg-amber-300">
+                  পরিবর্তন
+                </span>
+              </button>
+
+              <div className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-900 border border-emerald-200 px-2 py-1 rounded-lg font-semibold shadow-2xs">
+                <span>আজকের খরচ: <strong>৳{automasSummary.todaySpent.toFixed(2)}</strong></span>
+                <span className="text-[10px] text-emerald-700 font-normal">({automasSummary.todaySmsParts} SMS)</span>
+              </div>
+
+              <div className="inline-flex items-center gap-1 bg-gray-50 text-gray-800 border border-gray-200 px-2 py-1 rounded-lg font-semibold shadow-2xs">
+                <span>মোট কাটা হয়েছে: <strong>৳{automasSummary.totalSpent.toFixed(2)}</strong></span>
+                <span className="text-[10px] text-gray-500 font-normal">({automasSummary.totalSmsParts} SMS পার্ট)</span>
+              </div>
+            </div>
           </div>
 
           {/* Quick Trigger Buttons */}
@@ -1152,9 +1275,9 @@ export const AutomationDashboard: React.FC<AutomationDashboardProps> = ({ onSele
                     {/* Message Box with 160 Chars & Copy */}
                     <div className="bg-gray-50 rounded-lg p-2.5 text-xs text-gray-800 leading-relaxed font-['Hind_Siliguri'] border border-gray-200/80 mb-2.5">
                       <p>{item.messageDraft}</p>
-                      <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-gray-200/60 text-[10px] text-gray-400 font-mono">
-                        <span className={charCount > 160 ? 'text-rose-600 font-bold' : 'text-gray-500'}>
-                          {charCount}/160 chars
+                      <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-gray-200/60 text-[10px] text-gray-500 font-mono">
+                        <span className={charCount > 70 ? 'text-amber-700 font-semibold' : 'text-gray-500'}>
+                          {charCount} অক্ষর • {calculateSmsParts(item.messageDraft)}টি SMS • খরচ: ৳{(calculateSmsParts(item.messageDraft) * automasSummary.ratePerSms).toFixed(2)}
                         </span>
                         <button
                           onClick={() => handleCopyText(item.messageDraft, item.id)}
@@ -1440,6 +1563,31 @@ export const AutomationDashboard: React.FC<AutomationDashboardProps> = ({ onSele
                 </div>
               </div>
 
+              {/* Live Cost Estimation */}
+              {broadcastMessage.trim() && (
+                <div className="mt-3 p-2.5 bg-amber-50/90 border border-amber-200/80 rounded-xl text-xs space-y-1">
+                  <div className="flex items-center justify-between text-amber-950 font-semibold">
+                    <span className="flex items-center gap-1.5">
+                      <Coins size={13} className="text-amber-600 shrink-0" />
+                      <span>Automas চার্জ রেট:</span>
+                    </span>
+                    <span className="font-bold">৳{automasSummary.ratePerSms.toFixed(2)}/SMS</span>
+                  </div>
+                  <div className="flex items-center justify-between text-gray-700">
+                    <span>মেসেজ সাইজ ও পার্টস:</span>
+                    <span className="font-medium">
+                      {broadcastMessage.length} অক্ষর • {calculateSmsParts(broadcastMessage)}টি SMS/গ্রাহক
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-amber-950 border-t border-amber-200/60 pt-1 font-bold">
+                    <span>আনুমানিক মোট খরচ ({selectedClientPhones.size} জন):</span>
+                    <span className="text-emerald-700 text-sm">
+                      ৳{(selectedClientPhones.size * calculateSmsParts(broadcastMessage) * automasSummary.ratePerSms).toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+              )}
+
               {/* Action trigger button */}
               <div className="mt-3 pt-3 border-t border-gray-100">
                 <button
@@ -1716,8 +1864,8 @@ export const AutomationDashboard: React.FC<AutomationDashboardProps> = ({ onSele
                 <label className="block text-[11px] font-semibold text-gray-600">
                   মেসেজ কন্টেন্ট <span className="text-rose-500">*</span>
                 </label>
-                <span className={`text-[10px] font-mono ${directMessage.length > 160 ? 'text-rose-600 font-bold' : 'text-gray-400'}`}>
-                  {directMessage.length}/160 chars
+                <span className={`text-[10px] font-mono ${directMessage.length > 70 ? 'text-amber-700 font-semibold' : 'text-gray-500'}`}>
+                  {directMessage.length} অক্ষর • {calculateSmsParts(directMessage)}টি SMS • খরচ: ৳{(calculateSmsParts(directMessage) * automasSummary.ratePerSms).toFixed(2)}
                 </span>
               </div>
               <textarea
@@ -1865,6 +2013,46 @@ export const AutomationDashboard: React.FC<AutomationDashboardProps> = ({ onSele
             </button>
           </div>
 
+          {/* Automas Expense Summary Banner */}
+          <div className="p-3 bg-linear-to-r from-amber-50/90 via-yellow-50/50 to-emerald-50/80 border-b border-gray-200/80 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+            <div className="flex items-center gap-3 flex-wrap">
+              <div className="flex items-center gap-1.5 text-amber-950 font-bold">
+                <Coins size={14} className="text-amber-600 shrink-0" />
+                <span>Automas রেট: ৳{automasSummary.ratePerSms.toFixed(2)}/SMS</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRateInput(String(automasSummary.ratePerSms));
+                    setShowRateModal(true);
+                  }}
+                  className="text-[10px] bg-amber-200/90 hover:bg-amber-300 text-amber-900 px-1.5 py-0.5 rounded font-semibold cursor-pointer transition"
+                >
+                  রেট পরিবর্তন
+                </button>
+              </div>
+
+              <span className="text-gray-300">|</span>
+
+              <div className="flex items-center gap-1 text-emerald-900 font-semibold">
+                <span>আজকের কাটা হয়েছে:</span>
+                <span className="font-bold text-emerald-800">৳{automasSummary.todaySpent.toFixed(2)}</span>
+                <span className="text-[10px] text-emerald-700 font-normal">({automasSummary.todaySmsParts}টি SMS পার্ট)</span>
+              </div>
+
+              <span className="text-gray-300">|</span>
+
+              <div className="flex items-center gap-1 text-gray-800 font-semibold">
+                <span>সর্বমোট কাটা হয়েছে:</span>
+                <span className="font-bold text-gray-900">৳{automasSummary.totalSpent.toFixed(2)}</span>
+                <span className="text-[10px] text-gray-600 font-normal">({automasSummary.totalSmsParts}টি SMS পার্ট)</span>
+              </div>
+            </div>
+
+            <div className="text-[11px] text-gray-500 font-medium">
+              বাংলা ইউনিকোড: ৭০ অক্ষরের বেশি হলে প্রতি ৬৭ অক্ষরে ১টি SMS
+            </div>
+          </div>
+
           {/* Logs List Content */}
           {filteredLogs.length === 0 ? (
             <div className="p-8 text-center text-gray-400 text-xs space-y-1">
@@ -1929,6 +2117,19 @@ export const AutomationDashboard: React.FC<AutomationDashboardProps> = ({ onSele
                         {automasId && (
                           <span className="text-[10px] bg-emerald-100/70 text-emerald-900 border border-emerald-300/60 font-mono px-1.5 py-0.5 rounded">
                             ID: #{automasId}
+                          </span>
+                        )}
+
+                        {/* Cost & Parts Badge */}
+                        {isSent && (
+                          <span className="text-[10px] bg-amber-50 text-amber-950 border border-amber-200/90 font-semibold px-2 py-0.5 rounded flex items-center gap-1">
+                            <Coins size={10} className="text-amber-600" />
+                            <span>
+                              খরচ: <strong>৳{calculateSmsCost(log.message_content, automasSummary.ratePerSms).cost.toFixed(2)}</strong>
+                            </span>
+                            <span className="text-amber-700/80 font-normal">
+                              ({calculateSmsParts(log.message_content)}টি SMS • {(log.message_content || '').length} অক্ষর)
+                            </span>
                           </span>
                         )}
                       </div>
@@ -2193,9 +2394,18 @@ export const AutomationDashboard: React.FC<AutomationDashboardProps> = ({ onSele
                 <span className="font-bold text-gray-900">{selectedClientPhones.size} জন ক্লায়েন্ট</span>
               </div>
               <div className="flex justify-between text-gray-600">
-                <span>অক্ষর সংখ্যা:</span>
+                <span>মেসেজ সাইজ ও পার্টস:</span>
                 <span className="font-bold text-gray-900">
-                  {broadcastMessage.length} অক্ষর ({Math.max(1, Math.ceil(broadcastMessage.length / 160))} SMS প্রতি গ্রাহক)
+                  {broadcastMessage.length} অক্ষর ({calculateSmsParts(broadcastMessage)}টি SMS প্রতি গ্রাহক)
+                </span>
+              </div>
+              <div className="flex justify-between items-center text-amber-950 bg-amber-50 p-2 rounded-lg border border-amber-200">
+                <span className="font-semibold flex items-center gap-1">
+                  <Coins size={12} className="text-amber-600" />
+                  <span>Automas চার্জ (@৳{automasSummary.ratePerSms.toFixed(2)}):</span>
+                </span>
+                <span className="font-bold text-emerald-800 text-sm">
+                  ৳{(selectedClientPhones.size * calculateSmsParts(broadcastMessage) * automasSummary.ratePerSms).toFixed(2)}
                 </span>
               </div>
               <div className="border-t border-gray-200/80 pt-2 mt-2">
@@ -2262,6 +2472,69 @@ export const AutomationDashboard: React.FC<AutomationDashboardProps> = ({ onSele
             <div className="text-[10px] text-gray-400">
               গেটওয়ে: Automas API • Sender: 8809617642754
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Automas Rate Setting Modal */}
+      {showRateModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-4 sm:p-5 shadow-xl border border-gray-100 space-y-4 font-['Hind_Siliguri',sans-serif]">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-yellow-100 text-yellow-800 flex items-center justify-center shrink-0">
+                <Coins size={20} />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-gray-900">
+                  Automas প্রতি SMS চার্জ রেট
+                </h3>
+                <p className="text-xs text-gray-500">
+                  Automas গেটওয়ে প্রতি SMS পার্টে যত টাকা চার্জ করে তা সেট করুন।
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleUpdateRate} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  প্রতি SMS রেট (টাকায়)
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-gray-500 text-sm">৳</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.05"
+                    max="10"
+                    value={rateInput}
+                    onChange={e => setRateInput(e.target.value)}
+                    required
+                    className="w-full text-sm font-bold pl-7 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-yellow-500 focus:bg-white transition"
+                    placeholder="0.35"
+                  />
+                </div>
+                <p className="text-[11px] text-gray-500 mt-1.5 leading-relaxed">
+                  টিপস: বাংলা ইউনিকোড মেসেজে ৭০ অক্ষরের বেশি হলে টেলিকম নিয়মে প্রতি ৬৭ অক্ষরে ১টি করে SMS চার্জ হবে।
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setShowRateModal(false)}
+                  className="px-3 py-2 text-xs font-semibold text-gray-600 hover:text-gray-800 bg-gray-100 hover:bg-gray-200 rounded-xl transition cursor-pointer"
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingRate}
+                  className="px-4 py-2 text-xs font-bold text-gray-950 bg-yellow-400 hover:bg-yellow-500 rounded-xl transition cursor-pointer shadow-xs disabled:opacity-50"
+                >
+                  {savingRate ? 'সেভ হচ্ছে...' : 'সেভ করুন'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
