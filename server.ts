@@ -109,6 +109,103 @@ app.post('/api/auth/signup', async (req, res) => {
   }
 });
 
+// ==========================================
+// Automas Voice Broadcast Integration
+// ==========================================
+async function triggerAutomasConfirmationCall(rawPhone: string) {
+  if (!rawPhone) {
+    throw new Error('ফোন নম্বর দেওয়া হয়নি।');
+  }
+
+  // Clean phone number (keep only digits)
+  let clean = String(rawPhone).replace(/\D/g, '');
+  if (clean.startsWith('880')) {
+    clean = clean.substring(2); // remove 88, keep 01...
+  } else if (clean.startsWith('88') && clean.length > 11) {
+    clean = clean.substring(2);
+  }
+
+  if (!/^01[3-9]\d{8}$/.test(clean)) {
+    throw new Error(`সঠিক ১১ ডিজিটের বাংলাদেশি মোবাইল নম্বর নয়: ${rawPhone} (পরিষ্কারকৃত: ${clean})`);
+  }
+
+  console.log(`[Automas Voice] Initiating login for confirmation call to ${clean}...`);
+
+  // Step 1: Login to Automas portal
+  const loginUrl = 'https://voice.automas.com.bd/admin/login';
+  const loginParams = new URLSearchParams();
+  loginParams.append('username', 'Shadman');
+  loginParams.append('password', 'Shadman');
+  loginParams.append('remember', '1');
+
+  const loginRes = await fetch(loginUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+    },
+    body: loginParams.toString(),
+    redirect: 'manual'
+  });
+
+  const rawCookies = (loginRes.headers as any).getSetCookie 
+    ? (loginRes.headers as any).getSetCookie() 
+    : [loginRes.headers.get('set-cookie') || ''];
+  const cookieHeader = rawCookies.map((c: string) => c.split(';')[0]).filter(Boolean).join('; ');
+
+  if (!cookieHeader) {
+    throw new Error('Automas পোর্টালে লগইন ব্যর্থ হয়েছে (সেশন পাওয়া যায়নি)।');
+  }
+
+  console.log(`[Automas Voice] Logged in successfully. Triggering Quick Play...`);
+
+  // Step 2: Trigger Quick Play voice call
+  const playUrl = 'https://voice.automas.com.bd/admin/voice_blast/play/create';
+  const playParams = new URLSearchParams();
+  playParams.append('action', 'Add');
+  playParams.append('call_to', clean);
+  playParams.append('caller_id', '09617458541');
+  playParams.append('trunk', '52');
+  playParams.append('sound', '145'); // Booking Confirmaton voice
+
+  const playRes = await fetch(playUrl, {
+    method: 'POST',
+    headers: {
+      'Cookie': cookieHeader,
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'Referer': 'https://voice.automas.com.bd/admin/voice_blast/play',
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+    },
+    body: playParams.toString(),
+    redirect: 'manual'
+  });
+
+  console.log(`[Automas Voice] Confirmation call sent to ${clean}, HTTP Status: ${playRes.status}`);
+
+  return {
+    success: true,
+    phoneNumber: clean,
+    message: `ক্লায়েন্টের নম্বরে (${clean}) বুকিং কনফার্মেশন ভয়েস কল সফলভাবে পাঠানো হয়েছে!`
+  };
+}
+
+app.post('/api/voice/send-confirmation-call', async (req, res) => {
+  try {
+    const { phoneNumber, clientName, bookingId } = req.body;
+    console.log(`[API /api/voice/send-confirmation-call] Request for ${clientName || 'Client'} (${phoneNumber}), booking: ${bookingId}`);
+
+    if (!phoneNumber) {
+      return res.status(400).json({ success: false, error: 'ফোন নম্বর প্রয়োজন।' });
+    }
+
+    const result = await triggerAutomasConfirmationCall(phoneNumber);
+    return res.json(result);
+  } catch (err: any) {
+    console.error('[API /api/voice/send-confirmation-call] Error:', err);
+    return res.status(500).json({ success: false, error: err.message || 'ভয়েস কল পাঠাতে ত্রুটি হয়েছে।' });
+  }
+});
+
 const upload = multer({ storage: multer.memoryStorage() });
 
 let modelsLoaded = false;
