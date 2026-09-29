@@ -112,21 +112,43 @@ app.post('/api/auth/signup', async (req, res) => {
 // ==========================================
 // Automas Voice Broadcast Integration
 // ==========================================
+// Helper to safely clean and normalize Bangladesh mobile numbers
+function cleanBdMobileNumber(rawPhone: string | undefined | null): string {
+  if (!rawPhone) return '';
+  // Convert Bengali digits (০-৯) to English (0-9)
+  const bnToEnMap: Record<string, string> = {
+    '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4',
+    '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9'
+  };
+  const str = String(rawPhone).replace(/[০-৯]/g, (d) => bnToEnMap[d] || d);
+  let clean = str.replace(/\D/g, '');
+
+  if (clean.startsWith('0088')) clean = clean.slice(4);
+  else if (clean.startsWith('088')) clean = clean.slice(3);
+  else if (clean.startsWith('88')) clean = clean.slice(2);
+
+  // If 10 digits starting with 1 (e.g. 17xxxxxxxx), prepend 0
+  if (clean.length === 10 && clean.startsWith('1')) {
+    clean = '0' + clean;
+  }
+
+  // If more than 11 digits starting with 01, take the 11 digits
+  if (clean.length > 11 && clean.startsWith('01')) {
+    clean = clean.slice(0, 11);
+  }
+
+  return clean;
+}
+
 async function triggerAutomasConfirmationCall(rawPhone: string) {
   if (!rawPhone) {
     throw new Error('ফোন নম্বর দেওয়া হয়নি।');
   }
 
-  // Clean phone number (keep only digits)
-  let clean = String(rawPhone).replace(/\D/g, '');
-  if (clean.startsWith('880')) {
-    clean = clean.substring(2); // remove 88, keep 01...
-  } else if (clean.startsWith('88') && clean.length > 11) {
-    clean = clean.substring(2);
-  }
+  const clean = cleanBdMobileNumber(rawPhone);
 
-  if (!/^01[3-9]\d{8}$/.test(clean)) {
-    throw new Error(`সঠিক ১১ ডিজিটের বাংলাদেশি মোবাইল নম্বর নয়: ${rawPhone} (পরিষ্কারকৃত: ${clean})`);
+  if (!/^01\d{9}$/.test(clean)) {
+    throw new Error(`সঠিক ১১ ডিজিটের মোবাইল নম্বর নয়: "${rawPhone}" (সঠিক ফরম্যাট: 017xxxxxxxx)`);
   }
 
   console.log(`[Automas Voice] Initiating login for confirmation call to ${clean}...`);
@@ -151,13 +173,13 @@ async function triggerAutomasConfirmationCall(rawPhone: string) {
   const rawCookies = (loginRes.headers as any).getSetCookie 
     ? (loginRes.headers as any).getSetCookie() 
     : [loginRes.headers.get('set-cookie') || ''];
-  const cookieHeader = rawCookies.map((c: string) => c.split(';')[0]).filter(Boolean).join('; ');
+  const cookieHeader = rawCookies.map((c: string) => c ? c.split(';')[0] : '').filter(Boolean).join('; ');
 
   if (!cookieHeader) {
     throw new Error('Automas পোর্টালে লগইন ব্যর্থ হয়েছে (সেশন পাওয়া যায়নি)।');
   }
 
-  console.log(`[Automas Voice] Logged in successfully. Triggering Quick Play...`);
+  console.log(`[Automas Voice] Logged in successfully. Triggering Quick Play to ${clean}...`);
 
   // Step 2: Trigger Quick Play voice call
   const playUrl = 'https://voice.automas.com.bd/admin/voice_blast/play/create';
@@ -167,6 +189,8 @@ async function triggerAutomasConfirmationCall(rawPhone: string) {
   playParams.append('caller_id', '09617458541');
   playParams.append('trunk', '52');
   playParams.append('sound', '145'); // Booking Confirmaton voice
+  playParams.append('sms_reply', '0');
+  playParams.append('sms_text', '');
 
   const playRes = await fetch(playUrl, {
     method: 'POST',
@@ -176,8 +200,7 @@ async function triggerAutomasConfirmationCall(rawPhone: string) {
       'Referer': 'https://voice.automas.com.bd/admin/voice_blast/play',
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
     },
-    body: playParams.toString(),
-    redirect: 'manual'
+    body: playParams.toString()
   });
 
   console.log(`[Automas Voice] Confirmation call sent to ${clean}, HTTP Status: ${playRes.status}`);
@@ -577,6 +600,13 @@ async function sendAutomasSms(recipientPhone: string, messageText: string) {
     throw new Error(`অবৈধ মোবাইল নম্বর: "${recipientPhone}"। অনুগ্রহ করে ১১ ডিজিটের সঠিক নম্বর দিন (যেমন: 01779491166)`);
   }
 
+  // Admin SMS is strictly blocked per user requirement: "admin ke jate kono sms na pathai"
+  const adminFormattedPhone = formatBdPhoneNumber(ADMIN_PHONE);
+  if (adminFormattedPhone && formattedPhone === adminFormattedPhone) {
+    console.log(`[SMS-GATEWAY] Skipped sending to admin phone ${formattedPhone} per user requirement.`);
+    return { success: true, skipped: true, message: 'Admin SMS disabled' };
+  }
+
   // Strictly enforce 160-character limit
   let finalMsg = (messageText || '').trim();
   if (finalMsg.length > 160) {
@@ -713,6 +743,13 @@ app.post('/api/sms/send', async (req, res) => {
 
     const formattedPhone = formatBdPhoneNumber(targetPhone);
     const todayStr = new Date().toISOString().split('T')[0];
+
+    // Admin SMS disabled per user instruction: "admin ke jate kono sms na pathai"
+    const adminFormattedPhone = formatBdPhoneNumber(ADMIN_PHONE);
+    if (recipientRole === 'admin' || messageType === 'admin_daily_summary' || (adminFormattedPhone && formattedPhone === adminFormattedPhone)) {
+      console.log(`[SMS-SKIP] Admin SMS skipped per user preference (${formattedPhone}, role: ${recipientRole})`);
+      return res.json({ success: true, skipped: true, message: 'অ্যাডমিনকে SMS পাঠানো বন্ধ রাখা হয়েছে।' });
+    }
 
     let sendResult: any;
     let status: 'sent' | 'failed' = 'sent';
@@ -1282,56 +1319,19 @@ async function runDailyAutomationJob() {
       }
     }
 
-    // Send Admin Daily Summary ONLY IF there are actual updates (Client rule: kono update thakle admin er kase jabe, noile na)
+    // Admin Daily Summary SMS is disabled as per instruction: "admin ke jate kono sms na pathai"
     const milestoneTotal = oneMonthCount + sixMonthCount;
     const totalUpdatesToday = tomorrowEventsCount + tenDaysEventsCount + anniversaryCount + crewDutyCount + milestoneTotal;
-    const adminProfile = (profilesData || []).find((p: any) => p.role === 'admin' && p.phone);
-    const targetAdminPhone = adminProfile?.phone || ADMIN_PHONE;
-    const adminFormattedPhone = formatBdPhoneNumber(targetAdminPhone);
-
-    let adminSummarySent = false;
+    const adminSummarySent = false;
+    console.log(`[CRON-ADMIN] Admin SMS sending is disabled per user preference. Skipping admin summary SMS.`);
 
     if (totalUpdatesToday === 0) {
-      console.log(`[CRON-ADMIN] No updates scheduled today (${todayStr}) - Admin summary SMS strictly skipped.`);
-    } else if (adminFormattedPhone) {
-      const summaryAlready = await wasAlreadySent(adminFormattedPhone, 'admin_daily_summary');
-      if (!summaryAlready) {
-        const summaryText = renderTemplate(activeTemplates.admin_daily_summary, {
-          todayDate: todayStr,
-          tomorrowEventsCount,
-          tenDaysEventsCount,
-          anniversaryCount,
-          crewDutyCount,
-          milestoneCount: milestoneTotal
-        });
-        try {
-          const adminRes = await sendAutomasSms(adminFormattedPhone, summaryText);
-          await recordMessageLog({
-            recipient_phone: adminFormattedPhone,
-            recipient_name: adminProfile?.name || 'Admin',
-            recipient_role: 'admin',
-            message_type: 'admin_daily_summary',
-            channel: 'sms',
-            scheduled_date: todayStr,
-            message_content: summaryText,
-            status: 'sent',
-            response_data: adminRes
-          });
-          sentCount++;
-          adminSummarySent = true;
-          console.log(`[CRON-ADMIN] Sent daily summary to Admin (${adminFormattedPhone}) with ${totalUpdatesToday} updates.`);
-        } catch (adminErr: any) {
-          console.error('[CRON-ADMIN-FAIL] Failed to send admin summary:', adminErr.message);
-        }
-      } else {
-        console.log(`[CRON-ADMIN] Admin summary already sent today for ${todayStr}`);
-      }
-    }
-
-    if (totalUpdatesToday === 0) {
-      console.log(`[CRON-INFO] Daily automation check completed: 0 updates scheduled for today (${todayStr}). No messages sent.`);
+      console.log(`[Automation] Check completed: 0 scheduled for today (${todayStr}).`);
     } else {
-      console.log(`[CRON-COMPLETE] Automation finished: Sent: ${sentCount}, Skipped: ${skippedCount}, Failed: ${failedCount}`);
+      console.log(`[Automation] Check completed: ${sentCount} sent, ${skippedCount} already delivered.`);
+      if (failedCount > 0) {
+        console.warn(`[Automation] Notice: ${failedCount} messages had delivery issues.`);
+      }
     }
     return {
       success: true,

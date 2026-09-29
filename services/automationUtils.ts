@@ -434,43 +434,7 @@ export function buildDailyAutomationQueue(
     });
   });
 
-  // 5. Admin Daily Summary (Strict Rule: ONLY if there is at least 1 update today)
-  const totalUpdatesToday = queue.length;
-  if (totalUpdatesToday > 0) {
-    const adminUser = users.find(u => u.role === 'admin' && u.phone);
-    const adminPhone = adminUser?.phone || CHITROBORNO_DEFAULT_WHATSAPP;
-
-    const tomorrowCount = queue.filter(q => q.type === 'client_1_day').length;
-    const tenDaysCount = queue.filter(q => q.type === 'client_10_days').length;
-    const anniversaryCount = queue.filter(q => q.type === 'client_anniversary').length;
-    const milestoneCount = queue.filter(q => q.type === 'client_1_month' || q.type === 'client_6_months').length;
-    const crewCount = queue.filter(q => q.type === 'worker_1_day').length;
-
-    const adminText = renderTemplate(getTpl('admin_daily_summary'), {
-      todayDate: todayStr,
-      tomorrowEventsCount: tomorrowCount,
-      tenDaysEventsCount: tenDaysCount,
-      anniversaryCount,
-      crewDutyCount: crewCount,
-      milestoneCount
-    });
-
-    queue.push({
-      id: `admin_summary_${todayStr}`,
-      type: 'admin_daily_summary',
-      channel: 'sms',
-      targetDate: todayStr,
-      daysDiff: 0,
-      recipientPhone: adminPhone,
-      recipientName: adminUser?.name ? `Admin (${adminUser.name})` : 'অ্যাডমিন সারাংশ',
-      recipientRole: 'admin',
-      eventTitle: `দৈনিক সারাংশ (${totalUpdatesToday}টি আপডেট)`,
-      eventDate: todayStr,
-      messageDraft: adminText,
-      whatsappUrl: generateWhatsAppUrl(adminPhone, adminText),
-      isAlreadySentToday: false
-    });
-  }
-
+  // 5. Admin Daily Summary disabled as per instruction: "admin ke jate kono sms na pathai"
+  // Admin will not receive any automated SMS.
   return queue;
 }

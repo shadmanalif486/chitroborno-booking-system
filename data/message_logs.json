@@ -1,5 +1,97 @@
 [
   {
+    "id": 57,
+    "recipient_phone": "8801779491166",
+    "recipient_name": null,
+    "recipient_role": "admin",
+    "booking_id": null,
+    "assignment_id": null,
+    "message_type": "custom_sms",
+    "channel": "sms",
+    "scheduled_date": "2026-09-28",
+    "message_content": "Test Admin Message",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "id": 8315802,
+          "msisdn": "8801779491166",
+          "status": 0
+        }
+      ]
+    },
+    "created_at": "2026-09-28T16:24:23.684702+00:00"
+  },
+  {
+    "id": 56,
+    "recipient_phone": "8801779491166",
+    "recipient_name": "Admin",
+    "recipient_role": "admin",
+    "booking_id": null,
+    "assignment_id": null,
+    "message_type": "admin_daily_summary",
+    "channel": "sms",
+    "scheduled_date": "2026-09-28",
+    "message_content": "চিত্রবর্ণ আপডেট (2026-09-28): কালকের ইভেন্ট 1টি, ১০ দিন বাকি 0টি, অ্যানিভার্সারি 0টি, ক্রু 0টি, ১/৬ মাস পূর্তি 1টি।",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "id": 8313123,
+          "msisdn": "8801779491166",
+          "status": 0
+        }
+      ]
+    },
+    "created_at": "2026-09-28T15:34:42.703065+00:00"
+  },
+  {
+    "id": 55,
+    "recipient_phone": "8801712244262",
+    "recipient_name": "Faruque Ahammad Anik ",
+    "recipient_role": "client",
+    "booking_id": "808dbe9c-b8b2-439a-9fc9-cc10e088d237",
+    "assignment_id": null,
+    "message_type": "client_1_day",
+    "channel": "sms",
+    "scheduled_date": "2026-09-28",
+    "message_content": "প্রিয় Faruque Ahammad Anik , কাল 2026-09-29 আপনার Wedding (Wedding) ইভেন্ট। লোকেশন: Mymensing। বকেয়া: ৳3,000। নির্ধারিত সময়ে টিম উপস্থিত থাকবে। - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "id": 8313121,
+          "msisdn": "8801712244262",
+          "status": 0
+        }
+      ]
+    },
+    "created_at": "2026-09-28T15:34:42.258279+00:00"
+  },
+  {
+    "id": 54,
+    "recipient_phone": "8801618529721",
+    "recipient_name": "Ekbal Ahmad",
+    "recipient_role": "client",
+    "booking_id": "e5641b25-20d7-47b4-85a7-ff74ca13f23f",
+    "assignment_id": null,
+    "message_type": "client_1_month",
+    "channel": "sms",
+    "scheduled_date": "2026-09-28",
+    "message_content": "প্রিয় Ekbal Ahmad, দেখতে দেখতে আপনাদের শুভ বিবাহের ১ মাস পূর্ণ হলো! চিত্রবর্ণ পরিবারের পক্ষ থেকে জানাই আন্তরিক শুভেচ্ছা ও শুভকামনা। - চিত্রবর্ণ",
+    "status": "sent",
+    "response_data": {
+      "response": [
+        {
+          "id": 8313120,
+          "msisdn": "8801618529721",
+          "status": 0
+        }
+      ]
+    },
+    "created_at": "2026-09-28T15:34:41.927249+00:00"
+  },
+  {
     "recipient_phone": "8801779491166",
     "recipient_name": "Test Client",
     "recipient_role": "client",

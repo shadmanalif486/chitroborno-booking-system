@@ -820,22 +820,43 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
   const [voiceCallLoading, setVoiceCallLoading] = useState(false);
   const [voiceCallStatus, setVoiceCallStatus] = useState<{ type: 'success' | 'error' | 'calling', message: string } | null>(null);
 
+  const normalizeTargetPhone = (raw: string | undefined | null): string => {
+    if (!raw) return '';
+    const bnToEnMap: Record<string, string> = {
+      '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4',
+      '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9'
+    };
+    const str = String(raw).replace(/[০-৯]/g, (d) => bnToEnMap[d] || d);
+    let clean = str.replace(/\D/g, '');
+    if (clean.startsWith('0088')) clean = clean.slice(4);
+    else if (clean.startsWith('088')) clean = clean.slice(3);
+    else if (clean.startsWith('88')) clean = clean.slice(2);
+    if (clean.length === 10 && clean.startsWith('1')) clean = '0' + clean;
+    if (clean.length > 11 && clean.startsWith('01')) clean = clean.slice(0, 11);
+    return clean;
+  };
+
   const handleSendVoiceCall = async (phoneToCall?: string) => {
-    const targetPhone = phoneToCall || clientPhone || booking.clientPhone || booking.clientWhatsapp;
-    if (!targetPhone) {
-      setVoiceCallStatus({ type: 'error', message: 'ক্লায়েন্টের ফোন নম্বর পাওয়া যায়নি।' });
+    const rawTarget = phoneToCall || clientPhone || booking.clientPhone || booking.clientWhatsapp || booking.paymentMethodNumber;
+    const cleanPhone = normalizeTargetPhone(rawTarget);
+
+    if (!cleanPhone || cleanPhone.length < 11) {
+      setVoiceCallStatus({ 
+        type: 'error', 
+        message: `সঠিক ফোন নম্বর পাওয়া যায়নি (${rawTarget || 'ফাঁকা'})। ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 017xxxxxxxx)।` 
+      });
       return;
     }
 
     setVoiceCallLoading(true);
-    setVoiceCallStatus({ type: 'calling', message: `কনফার্মেশন ভয়েস কল ডায়াল করা হচ্ছে (${targetPhone})...` });
+    setVoiceCallStatus({ type: 'calling', message: `কনফার্মেশন ভয়েস কল ডায়াল করা হচ্ছে (${cleanPhone})...` });
 
     try {
       const res = await fetch('/api/voice/send-confirmation-call', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          phoneNumber: targetPhone,
+          phoneNumber: cleanPhone,
           clientName: clientName || booking.clientName,
           bookingId: booking.id
         })
@@ -848,7 +869,7 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
 
       setVoiceCallStatus({
         type: 'success',
-        message: `✅ সফল! ${data.phoneNumber || targetPhone} এ কনফার্মেশন ভয়েস কল পাঠানো হয়েছে!`
+        message: `✅ সফল! ${data.phoneNumber || cleanPhone} এ কনফার্মেশন ভয়েস কল পাঠানো হয়েছে!`
       });
     } catch (err: any) {
       console.error('Voice call error:', err);
@@ -1184,14 +1205,19 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
 
           // If status is updated to 'confirmed' and autoVoiceCall is enabled:
           if (payload.status === 'confirmed' && autoVoiceCall) {
-              const targetPhone = payload.clientPhone || clientPhone || booking.clientPhone || booking.clientWhatsapp;
+              const targetPhone = payload.clientPhone || clientPhone || booking.clientPhone || booking.clientWhatsapp || booking.paymentMethodNumber;
               if (targetPhone) {
-                  handleSendVoiceCall(targetPhone);
+                  await handleSendVoiceCall(targetPhone);
               }
           }
 
-          setUpdateMsg({type: 'success', text: 'সেভ করা হয়েছে!'});
-          setTimeout(() => setUpdateMsg(null), 3000);
+          setUpdateMsg({
+            type: 'success', 
+            text: payload.status === 'confirmed' && autoVoiceCall
+              ? 'বুকিং কনফার্ম করা হয়েছে এবং ক্লায়েন্টকে অটো ভয়েস কল পাঠানো হয়েছে!'
+              : 'সেভ করা হয়েছে!'
+          });
+          setTimeout(() => setUpdateMsg(null), 4000);
       } catch (e: any) {
           console.error("Status update error:", e);
           setUpdateMsg({type: 'error', text: 'ব্যর্থ হয়েছে: ' + (e.message || 'Error')});
@@ -1257,6 +1283,43 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
                   <div className="flex items-center gap-4">
                       <h2 className="text-2xl font-bold">Booking Details</h2>
                       
+                      {!readOnly && status !== 'confirmed' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                                setStatus('confirmed');
+                                setAutoVoiceCall(true);
+                                setLoading(true);
+                                try {
+                                    const targetPhone = clientPhone || booking.clientPhone || booking.clientWhatsapp || booking.paymentMethodNumber;
+                                    const payload = {
+                                        ...getFullPayload(),
+                                        status: 'confirmed'
+                                    };
+                                    await onUpdateStatus(payload);
+                                    if (targetPhone) {
+                                        await handleSendVoiceCall(targetPhone);
+                                    }
+                                    setUpdateMsg({
+                                        type: 'success',
+                                        text: 'বুকিং সফলভাবে কনফার্ম করা হয়েছে এবং ক্লায়েন্টকে অটো ভয়েস কল পাঠানো হয়েছে!'
+                                    });
+                                } catch (e: any) {
+                                    console.error(e);
+                                    setUpdateMsg({ type: 'error', text: 'ত্রুটি: ' + e.message });
+                                } finally {
+                                    setLoading(false);
+                                }
+                            }}
+                            disabled={loading || voiceCallLoading}
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
+                            title="বুকিং কনফার্ম করুন এবং ক্লায়েন্টের নম্বরে স্বয়ংক্রিয় ভয়েস কল পাঠান"
+                          >
+                            {voiceCallLoading ? <Loader2 size={14} className="animate-spin" /> : <PhoneCall size={14} />}
+                            <span>{voiceCallLoading ? "কল ডায়াল হচ্ছে..." : "⚡ কনফার্ম ও অটো কল পাঠান"}</span>
+                          </button>
+                      )}
+
                       {!readOnly && (!showDeleteConfirm ? (
                           <button 
                             onClick={() => setShowDeleteConfirm(true)} 
@@ -1289,6 +1352,27 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
                 <div className={`p-4 mx-6 mt-4 rounded-lg flex items-center gap-2 border animate-[slideIn_0.3s] ${updateMsg.type === 'success' ? 'bg-green-50 text-green-700 border-green-200' : 'bg-red-50 text-red-700 border-red-200'}`}>
                     {updateMsg.type === 'success' ? <CheckCircle size={18}/> : <AlertTriangle size={18}/>}
                     <span className="font-bold text-sm">{updateMsg.text}</span>
+                </div>
+              )}
+
+              {voiceCallStatus && (
+                <div className={`p-3 mx-6 mt-3 rounded-lg flex items-center justify-between gap-2 border text-xs font-semibold animate-[slideIn_0.3s] ${
+                  voiceCallStatus.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' :
+                  voiceCallStatus.type === 'error' ? 'bg-red-50 text-red-800 border-red-300' :
+                  'bg-blue-50 text-blue-800 border-blue-300 animate-pulse'
+                }`}>
+                    <div className="flex items-center gap-2">
+                        <PhoneCall size={16} className={voiceCallStatus.type === 'calling' ? 'animate-bounce text-blue-600' : 'text-emerald-600'} />
+                        <span>{voiceCallStatus.message}</span>
+                    </div>
+                    <button 
+                      type="button" 
+                      onClick={() => setVoiceCallStatus(null)} 
+                      className="text-gray-400 hover:text-gray-600 p-1 cursor-pointer"
+                      title="বন্ধ করুন"
+                    >
+                        <X size={14}/>
+                    </button>
                 </div>
               )}
 
