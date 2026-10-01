@@ -228,78 +228,93 @@ export function buildDailyAutomationQueue(
 
   // Helper to extract primary date and name from booking
   bookings.forEach(b => {
-    // Determine main event date (priority: weddingDate || bookingDate || holudDate || receptionDate)
-    const dates = [
+    // Determine main event dates and deduplicate by date to prevent duplicate queue items & identical keys
+    const rawDates = [
       { date: b.weddingDate, title: `${b.packageName || 'Wedding'} (Wedding)` },
       { date: b.bookingDate, title: `${b.packageName || 'Event'} Coverage` },
       { date: b.holudDate, title: `${b.packageName || 'Event'} (Gaye Holud)` },
       { date: b.receptionDate, title: `${b.packageName || 'Event'} (Reception)` },
       { date: b.otherEventDate, title: `${b.packageName || 'Special'} Event` },
-    ].filter(d => !!d.date);
+    ].filter(d => Boolean(d.date));
+
+    const seenDates = new Set<string>();
+    const dates: { date: string; title: string }[] = [];
+    for (const d of rawDates) {
+      if (d.date && !seenDates.has(d.date)) {
+        seenDates.add(d.date);
+        dates.push(d as { date: string; title: string });
+      }
+    }
 
     const clientName = b.clientName || b.brideName || b.groomName || 'Client';
     const clientPhone = b.clientPhone;
     const dueAmount = b.dueAmount || Math.max(0, (b.totalPrice || 0) - (b.advancePayment || 0) - (Number((b as any).paidAmount) || 0));
 
-    // For each valid event date in the booking:
+    // For each unique event date in the booking:
     dates.forEach(d => {
       if (!d.date) return;
       const daysDiff = getDaysDiff(d.date, todayStr);
 
       // 1. Client 10-Days Reminder
       if (daysDiff === 10 && clientPhone) {
-        const text = renderTemplate(getTpl('client_10_days'), {
-          clientName,
-          eventTitle: d.title,
-          eventDate: d.date
-        });
-        queue.push({
-          id: `client_10_${b.id}_${d.date}`,
-          type: 'client_10_days',
-          channel: 'sms',
-          targetDate: d.date,
-          daysDiff: 10,
-          recipientPhone: clientPhone,
-          recipientName: clientName,
-          recipientRole: 'client',
-          bookingId: String(b.id),
-          eventTitle: d.title,
-          eventDate: d.date,
-          eventLocation: b.eventLocation,
-          dueAmount,
-          messageDraft: text,
-          whatsappUrl: generateWhatsAppUrl(clientPhone, text),
-          isAlreadySentToday: false
-        });
+        const alreadyIn10 = queue.some(q => q.type === 'client_10_days' && q.bookingId === String(b.id) && q.targetDate === d.date);
+        if (!alreadyIn10) {
+          const text = renderTemplate(getTpl('client_10_days'), {
+            clientName,
+            eventTitle: d.title,
+            eventDate: d.date
+          });
+          queue.push({
+            id: `client_10_${b.id}_${d.date}`,
+            type: 'client_10_days',
+            channel: 'sms',
+            targetDate: d.date,
+            daysDiff: 10,
+            recipientPhone: clientPhone,
+            recipientName: clientName,
+            recipientRole: 'client',
+            bookingId: String(b.id),
+            eventTitle: d.title,
+            eventDate: d.date,
+            eventLocation: b.eventLocation,
+            dueAmount,
+            messageDraft: text,
+            whatsappUrl: generateWhatsAppUrl(clientPhone, text),
+            isAlreadySentToday: false
+          });
+        }
       }
 
       // 2. Client 1-Day (Tomorrow) Reminder
       if (daysDiff === 1 && clientPhone) {
-        const text = renderTemplate(getTpl('client_1_day'), {
-          clientName,
-          eventTitle: d.title,
-          eventDate: d.date,
-          eventLocation: b.eventLocation || 'Dhaka',
-          dueAmount: dueAmount.toLocaleString()
-        });
-        queue.push({
-          id: `client_1_${b.id}_${d.date}`,
-          type: 'client_1_day',
-          channel: 'sms',
-          targetDate: d.date,
-          daysDiff: 1,
-          recipientPhone: clientPhone,
-          recipientName: clientName,
-          recipientRole: 'client',
-          bookingId: String(b.id),
-          eventTitle: d.title,
-          eventDate: d.date,
-          eventLocation: b.eventLocation,
-          dueAmount,
-          messageDraft: text,
-          whatsappUrl: generateWhatsAppUrl(clientPhone, text),
-          isAlreadySentToday: false
-        });
+        const alreadyIn1 = queue.some(q => q.type === 'client_1_day' && q.bookingId === String(b.id) && q.targetDate === d.date);
+        if (!alreadyIn1) {
+          const text = renderTemplate(getTpl('client_1_day'), {
+            clientName,
+            eventTitle: d.title,
+            eventDate: d.date,
+            eventLocation: b.eventLocation || 'Dhaka',
+            dueAmount: dueAmount.toLocaleString()
+          });
+          queue.push({
+            id: `client_1_${b.id}_${d.date}`,
+            type: 'client_1_day',
+            channel: 'sms',
+            targetDate: d.date,
+            daysDiff: 1,
+            recipientPhone: clientPhone,
+            recipientName: clientName,
+            recipientRole: 'client',
+            bookingId: String(b.id),
+            eventTitle: d.title,
+            eventDate: d.date,
+            eventLocation: b.eventLocation,
+            dueAmount,
+            messageDraft: text,
+            whatsappUrl: generateWhatsAppUrl(clientPhone, text),
+            isAlreadySentToday: false
+          });
+        }
       }
 
       // 3. Client Anniversary (Past Year, Same Month & Day) - max 1 per booking

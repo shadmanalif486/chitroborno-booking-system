@@ -1207,7 +1207,7 @@ export const AutomationDashboard: React.FC<AutomationDashboardProps> = ({ onSele
             </div>
           ) : (
             <div className="space-y-2.5">
-              {filteredQueue.map(item => {
+              {filteredQueue.map((item, idx) => {
                 const isItemLoading = actionLoadingId === item.id;
                 const phoneWithPrefix = item.recipientPhone.startsWith('88') ? item.recipientPhone : `88${item.recipientPhone}`;
                 const phonePlain = item.recipientPhone.replace(/^88/, '');
@@ -1221,7 +1221,7 @@ export const AutomationDashboard: React.FC<AutomationDashboardProps> = ({ onSele
 
                 return (
                   <div
-                    key={item.id}
+                    key={`${item.id}_${item.bookingId || item.assignmentId || ''}_${idx}`}
                     className={`bg-white rounded-xl border p-3 sm:p-4 transition shadow-2xs ${
                       isAlreadySent ? 'border-blue-200 bg-blue-50/15' : 'border-gray-200 hover:border-gray-300'
                     }`}

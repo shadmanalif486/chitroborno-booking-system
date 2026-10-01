@@ -26,7 +26,14 @@ export default defineConfig(({ mode }) => {
             enabled: true
           },
           workbox: {
-            maximumFileSizeToCacheInBytes: 4000000
+            maximumFileSizeToCacheInBytes: 4000000,
+            navigateFallbackDenylist: [/^\/api/],
+            runtimeCaching: [
+              {
+                urlPattern: /^\/api\/.*/i,
+                handler: 'NetworkOnly'
+              }
+            ]
           },
           manifest: {
             name: 'Chitroborno - চিত্রবর্ণ',

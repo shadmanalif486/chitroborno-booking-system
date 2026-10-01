@@ -794,6 +794,91 @@ app.post('/api/sms/send', async (req, res) => {
   }
 });
 
+// API Route: Send Confirmation SMS and/or Voice Call to Client upon Booking Confirmation
+app.post('/api/booking/send-confirmation', async (req, res) => {
+  try {
+    const { bookingId, phoneNumber, clientName, eventDate, sendSms = false, sendCall = true } = req.body;
+    const rawTarget = phoneNumber;
+    if (!rawTarget) {
+      return res.status(400).json({ success: false, error: 'ফোন নম্বর প্রদান করা হয়নি।' });
+    }
+
+    const cleanPhone = cleanBdMobileNumber(rawTarget);
+    if (!/^01\d{9}$/.test(cleanPhone)) {
+      return res.status(400).json({ success: false, error: `সঠিক ১১ ডিজিটের মোবাইল নম্বর নয়: "${rawTarget}" (যেমন: 017xxxxxxxx)` });
+    }
+
+    console.log(`[API /api/booking/send-confirmation] Triggered for ${clientName || 'Client'} (${cleanPhone}), sendSms=${sendSms}, sendCall=${sendCall}`);
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    const displayName = clientName || 'সম্মানিত ক্লায়েন্ট';
+    let smsSent = false;
+    let callSent = false;
+    let smsError: string | null = null;
+    let callError: string | null = null;
+
+    // 1. Send SMS if enabled
+    if (sendSms) {
+      try {
+        const dateNote = eventDate ? ` ইভেন্ট: ${eventDate}।` : '';
+        const smsMsg = `প্রিয় ${displayName}, চিত্রবর্ণে আপনার বুকিং সফলভাবে কনফার্ম হয়েছে।${dateNote} যেকোনো তথ্যে যোগাযোগ: 01779491166। ধন্যবাদ - চিত্রবর্ণ`;
+        const smsRes = await sendAutomasSms(cleanPhone, smsMsg);
+        smsSent = true;
+        await recordMessageLog({
+          recipient_phone: cleanPhone,
+          recipient_name: displayName,
+          recipient_role: 'client',
+          booking_id: bookingId ? String(bookingId) : undefined,
+          message_type: 'booking_confirmation',
+          channel: 'sms',
+          scheduled_date: todayStr,
+          message_content: smsMsg,
+          status: 'sent',
+          response_data: smsRes
+        });
+      } catch (err: any) {
+        smsError = err?.message || 'SMS পাঠাতে ত্রুটি হয়েছে';
+        console.error(`[Confirmation SMS Error] ${cleanPhone}:`, smsError);
+      }
+    }
+
+    // 2. Send Voice Call if enabled
+    if (sendCall) {
+      try {
+        await triggerAutomasConfirmationCall(cleanPhone);
+        callSent = true;
+      } catch (err: any) {
+        callError = err?.message || 'ভয়েস কল পাঠাতে ত্রুটি হয়েছে';
+        console.error(`[Confirmation Call Error] ${cleanPhone}:`, callError);
+      }
+    }
+
+    let message = '';
+    if (smsSent && callSent) {
+      message = `ক্লায়েন্টকে (${cleanPhone}) সফলভাবে কনফার্মেশন SMS এবং ভয়েস কল পাঠানো হয়েছে!`;
+    } else if (smsSent && !callSent) {
+      message = `ক্লায়েন্টকে (${cleanPhone}) কনফার্মেশন SMS পাঠানো হয়েছে! (ভয়েস কল: ${callError || 'ব্যর্থ'})`;
+    } else if (!smsSent && callSent) {
+      message = `ক্লায়েন্টকে (${cleanPhone}) কনফার্মেশন ভয়েস কল পাঠানো হয়েছে! (SMS: ${smsError || 'ব্যর্থ'})`;
+    } else {
+      message = `কনফার্মেশন পাঠানো যায়নি: ${smsError || callError || 'ব্যর্থ হয়েছে'}`;
+    }
+
+    return res.json({
+      success: smsSent || callSent,
+      phoneNumber: cleanPhone,
+      smsSent,
+      callSent,
+      message,
+      smsError,
+      callError
+    });
+  } catch (globalErr: any) {
+    console.error('API /api/booking/send-confirmation error:', globalErr);
+    return res.status(500).json({ success: false, error: globalErr.message || 'সার্ভার ত্রুটি' });
+  }
+});
+
 // API Route: Send Bulk / Broadcast SMS to multiple clients
 app.post('/api/sms/broadcast', async (req, res) => {
   try {
@@ -1075,13 +1160,22 @@ async function runDailyAutomationJob() {
       const clientName = b.client_name || b.bride_name || b.groom_name || 'Client';
       const dueAmount = b.due_amount || Math.max(0, (b.total_price || 0) - (b.advance_payment || 0) - (Number(b.paid_amount) || 0));
 
-      const eventDates = [
+      const rawEventDates = [
         { date: b.wedding_date, title: `${b.package_name || 'Wedding'} (Wedding)` },
         { date: b.booking_date, title: `${b.package_name || 'Event'} Coverage` },
         { date: b.holud_date, title: `${b.package_name || 'Event'} (Gaye Holud)` },
         { date: b.reception_date, title: `${b.package_name || 'Event'} (Reception)` },
         { date: b.other_event_date, title: `${b.package_name || 'Special'} Event` },
       ].filter(d => Boolean(d.date));
+
+      const seenEventDates = new Set<string>();
+      const eventDates: { date: string; title: string }[] = [];
+      for (const d of rawEventDates) {
+        if (d.date && !seenEventDates.has(d.date)) {
+          seenEventDates.add(d.date);
+          eventDates.push(d as { date: string; title: string });
+        }
+      }
 
       for (const ed of eventDates) {
         if (!ed.date) continue;
