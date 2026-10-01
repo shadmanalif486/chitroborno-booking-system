@@ -853,23 +853,36 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
     setVoiceCallStatus({ type: 'calling', message: `কনফার্মেশন ভয়েস কল ডায়াল করা হচ্ছে (${cleanPhone})...` });
 
     try {
-      // Use absolute origin URL for bulletproof PWA & Safari mobile compatibility
-      const targetUrl = `${window.location.origin}/api/booking/send-confirmation`;
-      const res = await fetch(targetUrl, {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        },
-        body: JSON.stringify({
-          bookingId: booking.id,
-          phoneNumber: cleanPhone,
-          clientName: clientName || booking.clientName,
-          eventDate: weddingDate || bookingDate || booking.weddingDate || booking.bookingDate || '',
-          sendSms: false,
-          sendCall: true
-        })
-      });
+      const payload = {
+        bookingId: booking.id,
+        phoneNumber: cleanPhone,
+        clientName: clientName || booking.clientName,
+        eventDate: weddingDate || bookingDate || booking.weddingDate || booking.bookingDate || '',
+        sendSms: false,
+        sendCall: true
+      };
+
+      let res: Response;
+      try {
+        res = await fetch('/api/booking/send-confirmation', {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify(payload)
+        });
+      } catch (netErr) {
+        console.warn('Initial endpoint network fail, trying voice direct:', netErr);
+        res = await fetch('/api/voice/send-confirmation-call', {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify(payload)
+        });
+      }
 
       // Safely read response text first to prevent WebKit "The string did not match the expected pattern" error
       const text = await res.text();
@@ -1753,7 +1766,19 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
                                       voiceCallStatus.type === 'error' ? 'bg-red-50 text-red-800 border-red-300' :
                                       'bg-blue-50 text-blue-800 border-blue-300 animate-pulse'
                                     }`}>
-                                      {voiceCallStatus.message}
+                                      <div>{voiceCallStatus.message}</div>
+                                      {voiceCallStatus.type === 'error' && (
+                                        <div className="mt-2 pt-2 border-t border-red-200 flex items-center justify-between">
+                                          <span className="text-[11px] text-red-700">ক্যাশ ক্লিয়ার / রিলোড:</span>
+                                          <button 
+                                            type="button" 
+                                            onClick={() => window.location.reload()} 
+                                            className="bg-red-600 hover:bg-red-700 text-white px-2.5 py-1 rounded text-xs font-bold transition shadow-xs cursor-pointer"
+                                          >
+                                            🔄 রিলোড করুন
+                                          </button>
+                                        </div>
+                                      )}
                                     </div>
                                   )}
                               </div>

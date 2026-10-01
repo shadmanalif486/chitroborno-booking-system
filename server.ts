@@ -49,6 +49,16 @@ const PORT = 3000;
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 
+// Prevent Safari / iOS PWA from caching API responses and HTML pages
+app.use((req, res, next) => {
+  if (req.path.startsWith('/api/') || req.path === '/' || req.path.endsWith('.html')) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+  }
+  next();
+});
+
 // Backend API Routes for Supabase Auth Proxy (bypasses ISP/adblocker/iframe blocks)
 app.post('/api/auth/login', async (req, res) => {
   const { email, password } = req.body;
@@ -140,6 +150,9 @@ function cleanBdMobileNumber(rawPhone: string | undefined | null): string {
   return clean;
 }
 
+let cachedAutomasCookie: string | null = null;
+let lastAutomasLoginTime = 0;
+
 async function triggerAutomasConfirmationCall(rawPhone: string) {
   if (!rawPhone) {
     throw new Error('ফোন নম্বর দেওয়া হয়নি।');
@@ -151,57 +164,77 @@ async function triggerAutomasConfirmationCall(rawPhone: string) {
     throw new Error(`সঠিক ১১ ডিজিটের মোবাইল নম্বর নয়: "${rawPhone}" (সঠিক ফরম্যাট: 017xxxxxxxx)`);
   }
 
-  console.log(`[Automas Voice] Initiating login for confirmation call to ${clean}...`);
+  // Helper to login to Automas
+  const performLogin = async (): Promise<string> => {
+    console.log(`[Automas Voice] Logging into Automas portal...`);
+    const loginUrl = 'https://voice.automas.com.bd/admin/login';
+    const loginParams = new URLSearchParams();
+    loginParams.append('username', 'Shadman');
+    loginParams.append('password', 'Shadman');
+    loginParams.append('remember', '1');
 
-  // Step 1: Login to Automas portal
-  const loginUrl = 'https://voice.automas.com.bd/admin/login';
-  const loginParams = new URLSearchParams();
-  loginParams.append('username', 'Shadman');
-  loginParams.append('password', 'Shadman');
-  loginParams.append('remember', '1');
+    const loginRes = await fetch(loginUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      },
+      body: loginParams.toString(),
+      redirect: 'manual'
+    });
 
-  const loginRes = await fetch(loginUrl, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-    },
-    body: loginParams.toString(),
-    redirect: 'manual'
-  });
+    const rawCookies = (loginRes.headers as any).getSetCookie 
+      ? (loginRes.headers as any).getSetCookie() 
+      : [loginRes.headers.get('set-cookie') || ''];
+    const cookieHeader = rawCookies.map((c: string) => c ? c.split(';')[0] : '').filter(Boolean).join('; ');
 
-  const rawCookies = (loginRes.headers as any).getSetCookie 
-    ? (loginRes.headers as any).getSetCookie() 
-    : [loginRes.headers.get('set-cookie') || ''];
-  const cookieHeader = rawCookies.map((c: string) => c ? c.split(';')[0] : '').filter(Boolean).join('; ');
+    if (!cookieHeader) {
+      throw new Error('Automas পোর্টালে লগইন ব্যর্থ হয়েছে (সেশন পাওয়া যায়নি)।');
+    }
 
-  if (!cookieHeader) {
-    throw new Error('Automas পোর্টালে লগইন ব্যর্থ হয়েছে (সেশন পাওয়া যায়নি)।');
-  }
+    cachedAutomasCookie = cookieHeader;
+    lastAutomasLoginTime = Date.now();
+    return cookieHeader;
+  };
 
-  console.log(`[Automas Voice] Logged in successfully. Triggering Quick Play to ${clean}...`);
+  // Step 1: Use cached session cookie if younger than 25 minutes, else login
+  let cookieHeader = (Date.now() - lastAutomasLoginTime < 25 * 60 * 1000 && cachedAutomasCookie)
+    ? cachedAutomasCookie
+    : await performLogin();
 
   // Step 2: Trigger Quick Play voice call
-  const playUrl = 'https://voice.automas.com.bd/admin/voice_blast/play/create';
-  const playParams = new URLSearchParams();
-  playParams.append('action', 'Add');
-  playParams.append('call_to', clean);
-  playParams.append('caller_id', '09617458541');
-  playParams.append('trunk', '52');
-  playParams.append('sound', '145'); // Booking Confirmaton voice
-  playParams.append('sms_reply', '0');
-  playParams.append('sms_text', '');
+  const triggerPlay = async (cookie: string) => {
+    const playUrl = 'https://voice.automas.com.bd/admin/voice_blast/play/create';
+    const playParams = new URLSearchParams();
+    playParams.append('action', 'Add');
+    playParams.append('call_to', clean);
+    playParams.append('caller_id', '09617458541');
+    playParams.append('trunk', '52');
+    playParams.append('sound', '145'); // Booking Confirmaton voice
+    playParams.append('sms_reply', '0');
+    playParams.append('sms_text', '');
 
-  const playRes = await fetch(playUrl, {
-    method: 'POST',
-    headers: {
-      'Cookie': cookieHeader,
-      'Content-Type': 'application/x-www-form-urlencoded',
-      'Referer': 'https://voice.automas.com.bd/admin/voice_blast/play',
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-    },
-    body: playParams.toString()
-  });
+    return fetch(playUrl, {
+      method: 'POST',
+      headers: {
+        'Cookie': cookie,
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Referer': 'https://voice.automas.com.bd/admin/voice_blast/play',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      },
+      body: playParams.toString(),
+      redirect: 'manual'
+    });
+  };
+
+  let playRes = await triggerPlay(cookieHeader);
+
+  // If session expired (redirected to login or 401/403), re-login once and retry
+  if (playRes.status === 302 || playRes.status === 401 || playRes.status === 403) {
+    console.log('[Automas Voice] Session appears expired, re-authenticating...');
+    cookieHeader = await performLogin();
+    playRes = await triggerPlay(cookieHeader);
+  }
 
   console.log(`[Automas Voice] Confirmation call sent to ${clean}, HTTP Status: ${playRes.status}`);
 
