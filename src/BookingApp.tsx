@@ -862,9 +862,11 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
         sendCall: true
       };
 
-      let res: Response;
+      let res: Response | null = null;
+
+      // 1. Try primary endpoint /api/booking/send-confirmation
       try {
-        res = await fetch('/api/booking/send-confirmation', {
+        const r1 = await fetch('/api/booking/send-confirmation', {
           method: 'POST',
           headers: { 
             'Content-Type': 'application/json',
@@ -872,16 +874,33 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
           },
           body: JSON.stringify(payload)
         });
+        if (r1.status !== 404 && r1.status !== 405) {
+          res = r1;
+        } else {
+          console.warn('/api/booking/send-confirmation returned status ' + r1.status + ', trying voice direct...');
+        }
       } catch (netErr) {
-        console.warn('Initial endpoint network fail, trying voice direct:', netErr);
-        res = await fetch('/api/voice/send-confirmation-call', {
-          method: 'POST',
-          headers: { 
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-          },
-          body: JSON.stringify(payload)
-        });
+        console.warn('Initial endpoint network fail:', netErr);
+      }
+
+      // 2. Try fallback endpoint /api/voice/send-confirmation-call
+      if (!res) {
+        try {
+          res = await fetch('/api/voice/send-confirmation-call', {
+            method: 'POST',
+            headers: { 
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify(payload)
+          });
+        } catch (fallbackErr) {
+          console.error('Fallback endpoint also failed:', fallbackErr);
+        }
+      }
+
+      if (!res) {
+        throw new Error('সার্ভারে সংযোগ করা সম্ভব হয়নি। ইন্টারনেট সংযোগ চেক করুন।');
       }
 
       // Safely read response text first to prevent WebKit "The string did not match the expected pattern" error
@@ -890,6 +909,9 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
       try {
         data = JSON.parse(text);
       } catch {
+        if (res.status === 405) {
+          throw new Error('সার্ভার রুট পাওয়া যায়নি (HTTP 405)। Vercel এ নতুন কোড রিডিপ্লয় (Redeploy) করুন।');
+        }
         console.warn('API returned non-JSON response:', text.slice(0, 120));
         throw new Error(`সার্ভার থেকে অপ্রত্যাশিত রেসপন্স এসেছে (HTTP ${res.status})।`);
       }
