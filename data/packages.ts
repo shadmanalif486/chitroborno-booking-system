@@ -35,7 +35,7 @@ export const packageCategories: PackageCategory[] = [
             features: [
               '1 Senior Photographer',
               '1 Cinematographer',
-              '100 special edits with Unlimited Raw',
+              'Unlimited Raw Photos',
               'All photos are edited',
               '1 promo video & 1 Full video',
               'Duration: 6 Hours',
@@ -51,7 +51,7 @@ export const packageCategories: PackageCategory[] = [
               '1 Senior Photographer',
               '1 Associate Photographer',
               '1 Senior Cinematographer',
-              '200 special edits with Unlimited Raw',
+              'Unlimited Raw Photos',
               'All photos are edited',
               '2 promo video & 2 Full video',
               'Duration: 6 Hours (Per day)',
@@ -67,7 +67,7 @@ export const packageCategories: PackageCategory[] = [
               '1 Core Photographer',
               '1 Senior Photographer',
               '1 Core Cinematographer',
-              '300 special edits with Unlimited Raw',
+              'Unlimited Raw Photos',
               'All photos are edited',
               '3 promo video & 3 Full video.',
               'Duration: 6 Hours (Per day)',
@@ -83,7 +83,7 @@ export const packageCategories: PackageCategory[] = [
               '2 Senior Photographer',
               '2 Core Cinematographer',
               'With Drone Shoot',
-              '400 special edits with Unlimited Raw',
+              'Unlimited Raw Photos',
               'All photos are edited',
               '1 promo video & 1 Full video.',
               'Duration: 8 Hours',
@@ -104,7 +104,7 @@ export const packageCategories: PackageCategory[] = [
             features: [
               '1 Senior Photographer',
               '1 Cinematographer',
-              '100 special edits with Unlimited Raw',
+              'Unlimited Raw Photos',
               'All photos are edited',
               '1 promo video & Full video',
               'Duration: 4 Hours',
@@ -118,7 +118,7 @@ export const packageCategories: PackageCategory[] = [
             features: [
               '1 Senior Photographer',
               '1 Senior Cinematographer',
-              '200 special edits with Unlimited Raw',
+              'Unlimited Raw Photos',
               'All photos are edited',
               '1 promo video & Full video',
               'Duration: 6 Hours',
@@ -135,7 +135,7 @@ export const packageCategories: PackageCategory[] = [
               '1 Senior Photographer',
               '1 Core Cinematographer',
               'With Drone Shoot',
-              '300 special edits with Unlimited Raw',
+              'Unlimited Raw Photos',
               'All photos are edited',
               '1 promo video & Full video.',
               'Duration: 6 Hours',
@@ -151,7 +151,7 @@ export const packageCategories: PackageCategory[] = [
               '2 Senior Photographer',
               '2 Core Cinematographer',
               'With Drone Shoot',
-              '400 special edits with Unlimited Raw',
+              'Unlimited Raw Photos',
               'All photos are edited',
               '1 promo video & Full video.',
               'Duration: 6 Hours',
@@ -172,7 +172,7 @@ export const packageCategories: PackageCategory[] = [
             features: [
               '1 Senior Photographer',
               '1 Cinematographer',
-              '100 special edits with Unlimited Raw',
+              'Unlimited Raw Photos',
               'All photos are edited',
               '1 promo video & Full video',
               'Duration: 4 Hours',
@@ -186,7 +186,7 @@ export const packageCategories: PackageCategory[] = [
             features: [
               '1 Senior Photographer',
               '1 Senior Cinematographer',
-              '200 special edits with Unlimited Raw',
+              'Unlimited Raw Photos',
               'All photos are edited',
               '2 promo video & 2 Full video',
               'Duration: 6 Hours (Per Day)',
@@ -203,7 +203,7 @@ export const packageCategories: PackageCategory[] = [
               '1 Senior Photographer',
               '1 Core Cinematographer',
               'With Drone Shoot',
-              '300 special edits with Unlimited Raw',
+              'Unlimited Raw Photos',
               'All photos are edited',
               '2 promo video & 2 Full video.',
               'Duration: 6 Hours (Per Day)',
@@ -220,7 +220,7 @@ export const packageCategories: PackageCategory[] = [
               '2 Senior Photographer',
               '2 Core Cinematographer',
               'With Drone Shoot',
-              '400 special edits with Unlimited Raw',
+              'Unlimited Raw Photos',
               'All photos are edited',
               '1 promo video & Full video.',
               'Duration: 6 Hours',
@@ -242,7 +242,7 @@ export const packageCategories: PackageCategory[] = [
         price: '4,000/-BDT',
         features: [
           '1 Senior Photographer',
-          '100 special edits with Unlimited Raw',
+          'Unlimited Raw Photos',
           'All photos are edited',
           'Duration: 2 Hours'
         ]
@@ -254,7 +254,7 @@ export const packageCategories: PackageCategory[] = [
         features: [
           '1 Senior Photographer',
           '1 Core Cinematographer',
-          '100 special edits with Unlimited Raw',
+          'Unlimited Raw Photos',
           'All photos are edited',
           'Duration: 4 Hours'
         ]
@@ -268,7 +268,7 @@ export const packageCategories: PackageCategory[] = [
           'With Drone shoot',
           '1 Core Cinematographer',
           'Story base work',
-          '300 special edits with Unlimited Raw',
+          'Unlimited Raw Photos',
           'All photos are edited',
           '1 promo (4-10 minutes)',
           'Duration: 8 Hours / 2 shifts'
@@ -286,7 +286,7 @@ export const packageCategories: PackageCategory[] = [
         price: '5,000/-BDT',
         features: [
           '1 Photographer',
-          '100 special edits with Unlimited Raw',
+          'Unlimited Raw Photos',
           'All photos are edited',
           'Duration: 4 Hours',
           'Private online gallery for viewing and sharing images & video.'
@@ -299,7 +299,7 @@ export const packageCategories: PackageCategory[] = [
         features: [
           '1 Senior Photographer',
           '1 associate Photographer',
-          '200 special edits with Unlimited Raw',
+          'Unlimited Raw Photos',
           'All photos are edited',
           'Duration: 5 Hours',
           'Private online gallery for viewing and sharing images & video.'
@@ -312,7 +312,7 @@ export const packageCategories: PackageCategory[] = [
         features: [
           '1 Senior Photographer',
           '2 Core Photographer',
-          '200 special edits with Unlimited Raw',
+          'Unlimited Raw Photos',
           'All photos are edited',
           'Duration: 5 Hours',
           'Everything will be provided through Pendrive',
@@ -326,7 +326,7 @@ export const packageCategories: PackageCategory[] = [
         features: [
           '2 Core Photographer',
           '2 Senior Photographer',
-          '300 special edits with Unlimited Raw',
+          'Unlimited Raw Photos',
           'All photos are edited',
           'Duration: 5 Hours',
           'Everything will be provided through Pendrive',
@@ -399,7 +399,7 @@ export const packageCategories: PackageCategory[] = [
         features: [
           '1 Senior Photographer',
           '1 Core Cinematographer',
-          '100 special edits with Unlimited Raw',
+          'Unlimited Raw Photos',
           'All photos are edited',
           'Duration: 2 Hours',
           'Private online gallery for viewing and sharing images & video.'
@@ -413,7 +413,7 @@ export const packageCategories: PackageCategory[] = [
           '1 Senior Photographer',
           '1 Core Photographer',
           '1 Senior Cinematographer',
-          '100 special edits with Unlimited Raw',
+          'Unlimited Raw Photos',
           'All photos are edited',
           'Duration: 2 Hours',
           'Private online gallery for viewing and sharing images & video.'
@@ -432,7 +432,7 @@ export const packageCategories: PackageCategory[] = [
         features: [
           '1 Senior Photographer',
           '1 Senior Cinematographer',
-          '100 special edits with Unlimited Raw',
+          'Unlimited Raw Photos',
           'All photos are edited',
           'Duration: 2 Hours',
           'Private online gallery for viewing and sharing images & video.'
@@ -450,7 +450,7 @@ export const packageCategories: PackageCategory[] = [
         price: '1,000/-BDT',
         features: [
           '1 Photographer',
-          '20 special edits with Unlimited Raw',
+          'Unlimited Raw Photos',
           'Duration: 1 Hours'
         ]
       },
@@ -461,7 +461,7 @@ export const packageCategories: PackageCategory[] = [
         features: [
           '1 Photographer',
           '1 Cinematographer',
-          '50 special edits with Unlimited Raw',
+          'Unlimited Raw Photos',
           '1 Promo video',
           'Duration: 1 Hours'
         ]
@@ -473,7 +473,7 @@ export const packageCategories: PackageCategory[] = [
         features: [
           '2 Photographer',
           '1 Cinematographer',
-          '250 special edits with Unlimited Raw',
+          'Unlimited Raw Photos',
           'All photos are edited',
           '1 Promo video',
           'Duration: 4 Hours'
