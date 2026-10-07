@@ -205,144 +205,51 @@ export default function Home() {
   return (
     <div className="bg-black text-white font-sans">
       {/* Hero Section */}
-      <section className="relative h-screen flex items-center justify-center overflow-hidden">
-        <div className="absolute inset-0 z-0 bg-black">
-          <AnimatePresence mode="wait">
-            {slides.length > 0 && (
-              <motion.img
-                key={currentSlide}
-                initial={{ opacity: 0, scale: 1.05 }}
-                animate={{ opacity: 0.8, scale: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 1.5, ease: "easeInOut" }}
-                src={slides[currentSlide]}
-                alt="Hero Background"
-                className="absolute inset-0 w-full h-full object-cover"
-              />
-            )}
-          </AnimatePresence>
-          <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/30 to-black z-10" />
+      <section className="relative h-screen min-h-[600px] flex flex-col justify-end items-center overflow-hidden pb-12 sm:pb-16 md:pb-20 bg-black">
+        <div className="absolute inset-0 z-0 bg-black overflow-hidden">
+          <video
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="auto"
+            poster="https://res.cloudinary.com/dm5cs8e5b/video/upload/v1791351950/Video_Project_moqcdc.jpg"
+            src="https://res.cloudinary.com/dm5cs8e5b/video/upload/v1791351950/Video_Project_moqcdc.mp4"
+            className="absolute inset-x-0 -top-12 sm:-top-16 md:-top-24 w-full h-[calc(100%+4rem)] sm:h-[calc(100%+5rem)] md:h-[calc(100%+7rem)] object-cover object-[center_28%] md:object-[center_22%] opacity-90 [mask-image:linear-gradient(to_bottom,black_60%,transparent_98%)] [-webkit-mask-image:linear-gradient(to_bottom,black_60%,transparent_98%)]"
+          />
+          {/* Subtle top shade for navbar clarity */}
+          <div className="absolute top-0 inset-x-0 h-32 bg-gradient-to-b from-black/80 via-black/30 to-transparent z-10 pointer-events-none" />
+          {/* Seamless multi-stop bottom fade to pure black */}
+          <div className="absolute bottom-0 inset-x-0 h-48 sm:h-64 md:h-80 bg-gradient-to-t from-black via-black/80 via-black/40 to-transparent z-10 pointer-events-none" />
         </div>
 
-        <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center mt-16">
+        {/* Buttons positioned below the animated Chitroborno logo */}
+        <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <motion.div
-            initial="hidden"
-            animate="visible"
-            variants={{
-              hidden: { opacity: 0 },
-              visible: {
-                opacity: 1,
-                transition: { staggerChildren: 0.3, delayChildren: 0.4 },
-              },
-            }}
+            initial={{ opacity: 0, y: 25 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6"
           >
-            <motion.div
-              initial="hidden"
-              animate="visible"
-              variants={{
-                hidden: { opacity: 0 },
-                visible: {
-                  opacity: 1,
-                  transition: { staggerChildren: 0.1, delayChildren: 0.3 },
-                },
-              }}
-              className="flex flex-col items-center justify-center"
+            <a
+              href={hero.appDownloadLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group relative inline-flex items-center justify-center gap-3 px-8 py-4 bg-white text-black rounded-full font-bold uppercase tracking-widest hover:bg-gray-100 transition-all shadow-xl hover:scale-105 active:scale-95"
             >
-              {/* Bengali Title with Glow and Float Animation */}
-              <motion.div
-                variants={{
-                  hidden: { opacity: 0, y: 20, filter: "blur(10px)" },
-                  visible: {
-                    opacity: 1, y: 0, filter: "blur(0px)",
-                    transition: { duration: 1.2, ease: [0.22, 1, 0.36, 1] },
-                  },
-                }}
-                animate={{
-                  y: [0, -5, 0],
-                }}
-                transition={{
-                  duration: 4,
-                  repeat: Infinity,
-                  ease: "easeInOut"
-                }}
-                className="relative mb-2"
-              >
-                <span 
-                  className="text-5xl md:text-7xl lg:text-8xl font-bold text-orange-500 drop-shadow-[0_0_15px_rgba(249,115,22,0.4)]" 
-                  style={{ fontFamily: "'Hind Siliguri', sans-serif" }}
-                >
-                  {hero.title.split(" - ")[0]}
-                </span>
-              </motion.div>
+              <Download className="w-5 h-5 relative z-10" />
+              <span className="relative z-10">
+                Download App
+              </span>
+            </a>
 
-              {/* English Title with Letter Animation */}
-              <motion.h1
-                className="flex flex-wrap justify-center gap-[0.1em] mb-6"
-                style={{ fontFamily: "'Cinzel', serif" }}
-              >
-                {hero.title.split(" - ")[1].split("").map((char, index) => (
-                  <motion.span
-                    key={index}
-                    variants={{
-                      hidden: { opacity: 0, y: 20, rotateX: -90 },
-                      visible: { 
-                        opacity: 1, y: 0, rotateX: 0,
-                        transition: { duration: 0.8, ease: [0.22, 1, 0.36, 1] }
-                      }
-                    }}
-                    className="text-3xl md:text-5xl lg:text-6xl font-black tracking-[0.15em] text-transparent bg-clip-text bg-gradient-to-b from-white via-gray-200 to-gray-500 uppercase inline-block"
-                  >
-                    {char === " " ? "\u00A0" : char}
-                  </motion.span>
-                ))}
-              </motion.h1>
-
-              <motion.div 
-                variants={{
-                  hidden: { opacity: 0, scaleX: 0 },
-                  visible: { opacity: 0.4, scaleX: 1, transition: { duration: 2, ease: "circOut", delay: 1 } }
-                }}
-                className="w-48 h-[1px] bg-gradient-to-r from-transparent via-orange-500 to-transparent mb-6" 
-              />
-
-              <motion.p
-                variants={{
-                  hidden: { opacity: 0, y: 10, filter: "blur(5px)" },
-                  visible: { opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 1.2, ease: "easeOut", delay: 1.2 } },
-                }}
-                className="text-base md:text-lg text-gray-400 font-light tracking-[0.2em] uppercase mb-12 max-w-2xl mx-auto"
-              >
-                {hero.subtitle}
-              </motion.p>
-            </motion.div>
-
-            <motion.div
-              variants={{
-                hidden: { opacity: 0, scale: 0.9, filter: "blur(10px)" },
-                visible: { opacity: 1, scale: 1, filter: "blur(0px)", transition: { duration: 1, ease: [0.22, 1, 0.36, 1] } },
-              }}
-              className="flex flex-col sm:flex-row items-center justify-center gap-6"
+            <Link
+              to="/find-my-photos"
+              className="group inline-flex items-center justify-center gap-3 px-8 py-4 bg-zinc-900/90 backdrop-blur-md border border-zinc-700/80 text-white rounded-full font-bold uppercase tracking-widest hover:bg-zinc-800 hover:border-orange-500/60 transition-all shadow-xl hover:scale-105 active:scale-95"
             >
-              <a
-                href={hero.appDownloadLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group relative inline-flex items-center justify-center gap-3 px-8 py-4 bg-white text-black rounded-full font-bold uppercase tracking-widest hover:bg-gray-100 transition-colors"
-              >
-                <Download className="w-5 h-5 relative z-10" />
-                <span className="relative z-10">
-                  Download App
-                </span>
-              </a>
-
-              <Link
-                to="/find-my-photos"
-                className="group inline-flex items-center justify-center gap-3 px-8 py-4 bg-zinc-900 border border-zinc-800 text-white rounded-full font-bold uppercase tracking-widest hover:bg-zinc-800 hover:border-orange-500/50 transition-all"
-              >
-                <ScanFace className="w-5 h-5 text-orange-500" />
-                <span>Find My Photos</span>
-              </Link>
-            </motion.div>
+              <ScanFace className="w-5 h-5 text-orange-500" />
+              <span>Find My Photos</span>
+            </Link>
           </motion.div>
         </div>
       </section>
