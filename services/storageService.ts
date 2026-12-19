@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { User, BookingData, UserRole, WorkerAssignment, MessageLog, MessageTemplate } from '../types';
+import { User, BookingData, BookingPaymentEntry, UserRole, WorkerAssignment, MessageLog, MessageTemplate } from '../types';
 
 // Helper to race a promise with a timeout
 const withTimeout = <T>(promise: Promise<T>, timeoutMs: number, fallbackValue: T): Promise<T> => {
@@ -36,9 +36,68 @@ const mapProfile = (p: any): User => ({
   photoUrl: p.photo_url
 });
 
+const normalizePaymentHistory = (entries: any): BookingPaymentEntry[] => {
+  if (!Array.isArray(entries)) return [];
+  return entries
+    .map((item: any, idx: number) => ({
+      id: String(item?.id || `pay_${idx}_${Date.now()}`),
+      amount: Number(item?.amount || 0),
+      date: typeof item?.date === 'string' ? item.date : '',
+      note: typeof item?.note === 'string' && item.note.trim() ? item.note.trim() : undefined,
+      recordedAt: typeof item?.recordedAt === 'string' ? item.recordedAt : undefined
+    }))
+    .filter((entry: BookingPaymentEntry) => Number.isFinite(entry.amount) && entry.amount > 0);
+};
+
+const parseBookingPaymentMeta = (rawEventDetails: any, rawPaymentHistory: any, rawPaidDate: any): { paidDate: string; paymentHistory: BookingPaymentEntry[] } => {
+  let paidDate = typeof rawPaidDate === 'string' ? rawPaidDate : '';
+  let paymentHistory: BookingPaymentEntry[] = normalizePaymentHistory(rawPaymentHistory);
+
+  if (rawEventDetails) {
+    try {
+      const parsed = typeof rawEventDetails === 'string' ? JSON.parse(rawEventDetails) : rawEventDetails;
+      if (parsed && typeof parsed === 'object') {
+        if (paymentHistory.length === 0 && Array.isArray(parsed.paymentHistory)) {
+          paymentHistory = normalizePaymentHistory(parsed.paymentHistory);
+        }
+        if (!paidDate && typeof parsed.paidDate === 'string') {
+          paidDate = parsed.paidDate;
+        }
+      }
+    } catch {
+      // Ignore non-JSON legacy text in event_details
+    }
+  }
+
+  if (!paidDate && paymentHistory.length > 0) {
+    paidDate = paymentHistory[paymentHistory.length - 1].date || '';
+  }
+
+  return { paidDate, paymentHistory };
+};
+
+const serializePaymentMeta = (booking: BookingData): string | null => {
+  const history = normalizePaymentHistory(booking.paymentHistory);
+  const paidDate = booking.paidDate || (history.length > 0 ? history[history.length - 1].date : '');
+  if (history.length === 0 && !paidDate) return null;
+  return JSON.stringify({
+    paidDate,
+    paymentHistory: history
+  });
+};
+
 const mapBooking = (b: any): BookingData => {
   const safeB = b || {};
   const isPublicVal = safeB.is_public === false ? false : true;
+  const totalPrice = Number(safeB.total_price || 0);
+  const advancePayment = Number(safeB.advance_payment || 0);
+  const rawPaid = safeB.paid_amount ?? safeB.advance_paid;
+  const paidAmount = rawPaid !== null && rawPaid !== undefined && rawPaid !== '' ? Number(rawPaid) : 0;
+  const safePaidAmount = Number.isFinite(paidAmount) ? paidAmount : 0;
+  const paymentMeta = parseBookingPaymentMeta(safeB.event_details, safeB.payment_history, safeB.paid_date);
+  const computedDue = Math.max(0, totalPrice - advancePayment - safePaidAmount);
+  const rawStatus = safeB.status ? safeB.status.toLowerCase() as any : 'pending';
+  const storedDue = safeB.due_amount !== null && safeB.due_amount !== undefined ? Number(safeB.due_amount) : computedDue;
   return {
     id: String(safeB.id || ''),
     clientId: String(safeB.client_id || ''),
@@ -57,11 +116,14 @@ const mapBooking = (b: any): BookingData => {
     photographerCount: Number(safeB.photographer_count || 0),
     cinematographerCount: Number(safeB.cinematographer_count || 0),
     droneDuration: safeB.drone_duration || '',
-    totalPrice: Number(safeB.total_price || 0),
-    advancePayment: Number(safeB.advance_payment || 0),
+    totalPrice,
+    advancePayment,
+    paidAmount: safePaidAmount,
+    paidDate: paymentMeta.paidDate || undefined,
+    paymentHistory: paymentMeta.paymentHistory,
     paymentMethodNumber: safeB.payment_method_number || '',
-    dueAmount: Number(safeB.due_amount || 0),
-    status: safeB.status ? safeB.status.toLowerCase() as any : 'pending',
+    dueAmount: rawStatus === 'completed' ? storedDue : Math.max(0, storedDue),
+    status: rawStatus,
     submissionDate: safeB.submission_date || '',
     galleryLink: safeB.gallery_link || '',
     clientDeliveryDate: safeB.client_delivery_date || '',
@@ -275,6 +337,8 @@ export const StorageService = {
       drone_duration: toNullable(booking.droneDuration),
       total_price: toNullableNum(booking.totalPrice),
       advance_payment: toNullableNum(booking.advancePayment),
+      advance_paid: toNullableNum(booking.paidAmount),
+      event_details: serializePaymentMeta(booking),
       payment_method_number: booking.paymentMethodNumber,
       due_amount: toNullableNum(booking.dueAmount),
       status: booking.status,
@@ -402,7 +466,9 @@ export const StorageService = {
       cover_photo_url: toNullable(booking.coverPhotoUrl),
       total_price: toNullableNum(booking.totalPrice),
       advance_payment: toNullableNum(booking.advancePayment),
-      due_amount: Math.round(toNullableNum(booking.dueAmount)),
+      advance_paid: toNullableNum(booking.paidAmount),
+      event_details: serializePaymentMeta(booking),
+      due_amount: Math.max(0, Math.round(toNullableNum(booking.dueAmount))),
       payment_method_number: toNullable(booking.paymentMethodNumber),
       needs_album: !!booking.needsAlbum,
       needs_pendrive: !!booking.needsPendrive,

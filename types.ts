@@ -25,6 +25,14 @@ export interface User {
   photoUrl?: string; // Base64 string or URL
 }
 
+export interface BookingPaymentEntry {
+  id: string;
+  amount: number;
+  date: string; // YYYY-MM-DD
+  note?: string;
+  recordedAt?: string; // ISO timestamp
+}
+
 export interface BookingData {
   id: string;
   clientId: string;
@@ -46,6 +54,8 @@ export interface BookingData {
   totalPrice: number;
   advancePayment: number;
   paidAmount?: number;
+  paidDate?: string;
+  paymentHistory?: BookingPaymentEntry[];
   paymentMethodNumber: string; // The number they sent money from
   dueAmount: number;
   status: 'pending' | 'confirmed' | 'completed' | 'cancelled';

@@ -336,9 +336,17 @@ export async function generateInvoiceCanvas(booking: BookingData): Promise<HTMLC
   const TABLE_HEAD_H = 46;
   const tableH = TABLE_HEAD_H + serviceRows.length * ROW_H;
 
-  // Financial card height
+  // Financial section height (left side + right dark card)
+  const paymentHistoryEntries = Array.isArray(booking.paymentHistory)
+    ? booking.paymentHistory.filter((p) => Number(p?.amount) > 0)
+    : [];
   const hasOtherPaid = paidAmount > 0;
   const finCardH = hasOtherPaid ? 226 : 190;
+  const payMethodH = booking.paymentMethodNumber ? 94 : 0;
+  const payHistoryBoxH = paymentHistoryEntries.length > 0 ? 48 + paymentHistoryEntries.length * 26 + 14 : 0;
+  const noteH = 52;
+  const finLeftTotalH = 8 + payMethodH + (payHistoryBoxH > 0 ? payHistoryBoxH + 16 : 0) + noteH;
+  const finSectionH = Math.max(finCardH, finLeftTotalH);
 
   // Total height
   const HEADER_H = 196;
@@ -347,7 +355,7 @@ export async function generateInvoiceCanvas(booking: BookingData): Promise<HTMLC
 
   let totalH = HEADER_H + 36 + META_H + 36 + billingSectionH + 36;
   if (scheduleH > 0) totalH += scheduleH + 36;
-  totalH += tableH + 36 + finCardH + 44 + FOOTER_H;
+  totalH += tableH + 36 + finSectionH + 44 + FOOTER_H;
 
   // Create final HiDPI canvas
   const canvas = document.createElement('canvas');
@@ -674,7 +682,7 @@ export async function generateInvoiceCanvas(booking: BookingData): Promise<HTMLC
   ctx.lineTo(PAD + INNER_W, y - 16);
   ctx.stroke();
 
-  // Left side: Payment method + note
+  // Left side: Payment method + payment history + note
   const finLeftW = 420;
   let flY = y + 8;
   if (booking.paymentMethodNumber) {
@@ -695,6 +703,38 @@ export async function generateInvoiceCanvas(booking: BookingData): Promise<HTMLC
     flY += 94;
   }
 
+  if (paymentHistoryEntries.length > 0) {
+    const hBoxH = 48 + paymentHistoryEntries.length * 26 + 14;
+    ctx.fillStyle = '#eff6ff';
+    drawRoundedRect(ctx, PAD, flY, finLeftW, hBoxH, 12);
+    ctx.fill();
+    ctx.strokeStyle = '#bfdbfe';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = '#1e40af';
+    ctx.font = `700 11px ${FONT_STACK}`;
+    ctx.fillText('PAYMENT HISTORY / PAID DATES', PAD + 20, flY + 16);
+
+    let hy = flY + 42;
+    paymentHistoryEntries.forEach((entry) => {
+      const dateLabel = formatInvoiceDate(entry.date);
+      const leftText = entry.note ? `${dateLabel} (${entry.note})` : dateLabel;
+      ctx.fillStyle = '#1e3a8a';
+      ctx.font = `500 13px ${FONT_STACK}`;
+      ctx.fillText(leftText, PAD + 20, hy);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#1d4ed8';
+      ctx.font = `700 14px ${FONT_STACK}`;
+      ctx.fillText(formatMoney(Number(entry.amount) || 0), PAD + finLeftW - 20, hy - 1);
+      ctx.textAlign = 'left';
+      hy += 26;
+    });
+
+    flY += hBoxH + 16;
+  }
+
   ctx.fillStyle = '#94a3b8';
   ctx.font = `400 13px ${FONT_STACK}`;
   const noteLines = wrapText(
@@ -707,7 +747,7 @@ export async function generateInvoiceCanvas(booking: BookingData): Promise<HTMLC
   });
 
   // Right side: Dark financial summary card
-  const finCardW = 390;
+  const finCardW = 410;
   const finCardX = PAD + INNER_W - finCardW;
   ctx.fillStyle = '#0f172a';
   drawRoundedRect(ctx, finCardX, y, finCardW, finCardH, 16);
@@ -739,7 +779,7 @@ export async function generateInvoiceCanvas(booking: BookingData): Promise<HTMLC
   if (hasOtherPaid) {
     ctx.fillStyle = '#60a5fa';
     ctx.font = `500 15px ${FONT_STACK}`;
-    ctx.fillText('Other Paid', fLabelX, fy);
+    ctx.fillText('Paid Amount', fLabelX, fy);
     ctx.textAlign = 'right';
     ctx.font = `700 18px ${FONT_STACK}`;
     ctx.fillText(`- ${formatMoney(paidAmount)}`, fValX, fy - 2);
@@ -757,21 +797,28 @@ export async function generateInvoiceCanvas(booking: BookingData): Promise<HTMLC
 
   ctx.fillStyle = '#e2e8f0';
   ctx.font = `700 14px ${FONT_STACK}`;
-  ctx.fillText('DUE AMOUNT', fLabelX, fy + 10);
+  ctx.fillText('DUE AMOUNT', fLabelX, fy + 8);
 
   ctx.textAlign = 'right';
   if (totalPrice > 0 && effectiveDue <= 0) {
     ctx.fillStyle = '#4ade80';
-    ctx.font = `800 24px ${FONT_STACK}`;
+    ctx.font = `800 22px ${FONT_STACK}`;
     ctx.fillText('PAID IN FULL', fValX, fy + 2);
   } else {
+    const dueLabel = formatMoney(effectiveDue);
+    const maxDueWidth = finCardW - 52 - ctx.measureText('DUE AMOUNT').width - 16;
+    let dueFontSize = 26;
+    ctx.font = `800 ${dueFontSize}px ${FONT_STACK}`;
+    while (dueFontSize > 18 && ctx.measureText(dueLabel).width > maxDueWidth) {
+      dueFontSize -= 2;
+      ctx.font = `800 ${dueFontSize}px ${FONT_STACK}`;
+    }
     ctx.fillStyle = '#facc15';
-    ctx.font = `800 30px ${FONT_STACK}`;
-    ctx.fillText(formatMoney(effectiveDue), fValX, fy - 2);
+    ctx.fillText(dueLabel, fValX, fy + Math.round((28 - dueFontSize) / 2));
   }
   ctx.textAlign = 'left';
 
-  y += finCardH + 44;
+  y += finSectionH + 44;
 
   // 7. FOOTER
   ctx.fillStyle = '#f1f5f9';

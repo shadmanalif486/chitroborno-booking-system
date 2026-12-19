@@ -16,7 +16,7 @@ export const isDateInFilter = (dateStr: string, filterStr: string) => {
 
 import React, { useState, useEffect, useRef, ErrorInfo, ReactNode, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { User, UserRole, BookingData, WorkerAssignment, isWorker } from '../types';
+import { User, UserRole, BookingData, BookingPaymentEntry, WorkerAssignment, isWorker } from '../types';
 import { StorageService } from '../services/storageService';
 import { supabase } from '../lib/supabase';
 import BookingForm from '../components/BookingForm';
@@ -544,6 +544,11 @@ ALTER TABLE bookings ADD COLUMN IF NOT EXISTS drone_duration TEXT;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_method_number TEXT;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS total_price NUMERIC DEFAULT 0;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS advance_payment NUMERIC DEFAULT 0;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS advance_paid NUMERIC DEFAULT 0;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paid_amount NUMERIC DEFAULT 0;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paid_date TEXT;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_history JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS event_details TEXT;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS due_amount NUMERIC DEFAULT 0;
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW();
 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS holud_date TEXT;
@@ -1027,7 +1032,8 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
     setNeedsPendrive(!!booking.needsPendrive);
     setTotalPrice(booking.totalPrice === 0 ? '' : booking.totalPrice);
     setAdvancePayment(booking.advancePayment === 0 ? '' : booking.advancePayment);
-    setPaidAmount(booking.paidAmount === undefined ? '' : booking.paidAmount);
+    setPaidAmount(booking.paidAmount && Number(booking.paidAmount) > 0 ? booking.paidAmount : '');
+    setPaymentHistory(Array.isArray(booking.paymentHistory) ? booking.paymentHistory : []);
   }, [booking]);
 
   // Helper to transform Google Drive link to direct display link
@@ -1043,10 +1049,79 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
   };
   
   // Payment State
+  const todayIsoDate = () => new Date().toISOString().split('T')[0];
   const [totalPrice, setTotalPrice] = useState<number | string>(booking.totalPrice === 0 ? '' : booking.totalPrice);
   const [advancePayment, setAdvancePayment] = useState<number | string>(booking.advancePayment === 0 ? '' : booking.advancePayment);
-  const [paidAmount, setPaidAmount] = useState<number | string>(booking.paidAmount === undefined ? '' : booking.paidAmount);
+  const [paidAmount, setPaidAmount] = useState<number | string>(booking.paidAmount && Number(booking.paidAmount) > 0 ? booking.paidAmount : '');
+  const [paymentHistory, setPaymentHistory] = useState<BookingPaymentEntry[]>(Array.isArray(booking.paymentHistory) ? booking.paymentHistory : []);
+  const [paymentDate, setPaymentDate] = useState<string>(todayIsoDate());
+  const [paymentNote, setPaymentNote] = useState<string>('');
+  const [quickPayAmount, setQuickPayAmount] = useState<string>('');
+  const [savingPayment, setSavingPayment] = useState<boolean>(false);
   const dueAmount = Math.max(0, (Number(totalPrice) || 0) - (Number(advancePayment) || 0) - (Number(paidAmount) || 0));
+
+  const syncPaymentHistoryForSave = (
+    targetPaid: number,
+    baseHistory: BookingPaymentEntry[],
+    entryDate: string,
+    noteText?: string
+  ): { history: BookingPaymentEntry[]; paidDate: string } => {
+    const cleanTarget = Math.max(0, Number(targetPaid) || 0);
+    if (cleanTarget === 0) {
+      return { history: [], paidDate: '' };
+    }
+    let nextHistory = (Array.isArray(baseHistory) ? baseHistory : [])
+      .filter((e) => Number(e?.amount) > 0)
+      .map((e) => ({ ...e, amount: Number(e.amount) }));
+    const prevSavedPaid = Math.max(0, Number(booking.paidAmount) || 0);
+    let currentSum = nextHistory.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+
+    // Preserve legacy paid amount if no history entries existed before
+    if (currentSum === 0 && prevSavedPaid > 0 && cleanTarget >= prevSavedPaid) {
+      nextHistory.push({
+        id: `pay_prev_${booking.id}`,
+        amount: prevSavedPaid,
+        date: booking.paidDate || '',
+        note: 'Previous Paid'
+      });
+      currentSum = prevSavedPaid;
+    }
+
+    const safeDate = entryDate || todayIsoDate();
+    const trimmedNote = noteText?.trim() || undefined;
+
+    if (cleanTarget > currentSum) {
+      nextHistory.push({
+        id: `pay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        amount: cleanTarget - currentSum,
+        date: safeDate,
+        note: trimmedNote,
+        recordedAt: new Date().toISOString()
+      });
+    } else if (cleanTarget < currentSum) {
+      let remainingToRemove = currentSum - cleanTarget;
+      const adjusted: BookingPaymentEntry[] = [...nextHistory];
+      for (let i = adjusted.length - 1; i >= 0 && remainingToRemove > 0; i--) {
+        const entryAmt = Number(adjusted[i].amount) || 0;
+        if (entryAmt <= remainingToRemove) {
+          remainingToRemove -= entryAmt;
+          adjusted.splice(i, 1);
+        } else {
+          adjusted[i] = { ...adjusted[i], amount: entryAmt - remainingToRemove };
+          remainingToRemove = 0;
+        }
+      }
+      nextHistory = adjusted;
+    }
+
+    const lastDate = [...nextHistory].reverse().find((e) => e.date)?.date || safeDate;
+    return { history: nextHistory, paidDate: lastDate };
+  };
+
+  const formatPaymentDisplayDate = (dateStr?: string) => {
+    if (!dateStr) return 'তারিখ সংরক্ষিত নেই';
+    return formatInvoiceDate(dateStr);
+  };
 
   const [updateMsg, setUpdateMsg] = useState<{type: 'success'|'error', text: string} | null>(null);
   const [loading, setLoading] = useState(false);
@@ -1217,46 +1292,115 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
     }
   };
 
-  const getFullPayload = () => ({
-      ...booking,
-      status,
-      totalPrice: Number(totalPrice) || 0,
-      advancePayment: Number(advancePayment) || 0,
-      paidAmount: Number(paidAmount) || 0,
-      dueAmount,
-      eventPin,
-      brideName,
-      groomName,
-      galleryLink,
-      videoGalleryLink,
-      clientDeliveryDate,
-      videoDeliveryDate,
-      isPublic,
-      coverPhotoUrl,
-      clientName,
-      clientPhone,
-      clientEmail,
-      address,
-      eventType,
-      companyName,
-      personName,
-      birthdayAge,
-      shootType,
-      extraDates,
-      bookingDate,
-      holudDate,
-      weddingDate,
-      receptionDate,
-      otherEventDate,
-      eventLocation,
-      packageName,
-      photographerCount,
-      cinematographerCount,
-      droneDuration,
-      instantPhotoDelivery,
-      needsAlbum,
-      needsPendrive
-  });
+  const getFullPayload = (overridePayment?: { paidAmount: number; paymentHistory: BookingPaymentEntry[]; paidDate: string }) => {
+      const nextPaid = overridePayment ? overridePayment.paidAmount : (Number(paidAmount) || 0);
+      const synced = overridePayment
+        ? { history: overridePayment.paymentHistory, paidDate: overridePayment.paidDate }
+        : syncPaymentHistoryForSave(nextPaid, paymentHistory, paymentDate, paymentNote);
+      const nextTotal = Number(totalPrice) || 0;
+      const nextAdvance = Number(advancePayment) || 0;
+      const nextDue = Math.max(0, nextTotal - nextAdvance - nextPaid);
+      return {
+        ...booking,
+        status,
+        totalPrice: nextTotal,
+        advancePayment: nextAdvance,
+        paidAmount: nextPaid,
+        paidDate: synced.paidDate || undefined,
+        paymentHistory: synced.history,
+        dueAmount: nextDue,
+        eventPin,
+        brideName,
+        groomName,
+        galleryLink,
+        videoGalleryLink,
+        clientDeliveryDate,
+        videoDeliveryDate,
+        isPublic,
+        coverPhotoUrl,
+        clientName,
+        clientPhone,
+        clientEmail,
+        address,
+        eventType,
+        companyName,
+        personName,
+        birthdayAge,
+        shootType,
+        extraDates,
+        bookingDate,
+        holudDate,
+        weddingDate,
+        receptionDate,
+        otherEventDate,
+        eventLocation,
+        packageName,
+        photographerCount,
+        cinematographerCount,
+        droneDuration,
+        instantPhotoDelivery,
+        needsAlbum,
+        needsPendrive
+      };
+  };
+
+  const handleAddQuickPayment = async () => {
+      const addAmt = Number(quickPayAmount);
+      if (!Number.isFinite(addAmt) || addAmt <= 0) {
+          setUpdateMsg({ type: 'error', text: 'সঠিক পেমেন্ট এমাউন্ট লিখুন।' });
+          return;
+      }
+      setSavingPayment(true);
+      setUpdateMsg(null);
+      try {
+          const entryDate = paymentDate || todayIsoDate();
+          const currentPaid = Number(paidAmount) || 0;
+          const baseSynced = syncPaymentHistoryForSave(currentPaid, paymentHistory, entryDate);
+          const newEntry: BookingPaymentEntry = {
+              id: `pay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              amount: addAmt,
+              date: entryDate,
+              note: paymentNote.trim() || undefined,
+              recordedAt: new Date().toISOString()
+          };
+          const nextHistory = [...baseSynced.history, newEntry];
+          const nextPaid = currentPaid + addAmt;
+          const payload = getFullPayload({ paidAmount: nextPaid, paymentHistory: nextHistory, paidDate: entryDate });
+          await onUpdateStatus(payload);
+          setPaidAmount(nextPaid);
+          setPaymentHistory(nextHistory);
+          setQuickPayAmount('');
+          setPaymentNote('');
+          setUpdateMsg({ type: 'success', text: `৳${addAmt.toLocaleString()} পেমেন্ট (${formatPaymentDisplayDate(entryDate)}) সেভ হয়েছে!` });
+          setTimeout(() => setUpdateMsg(null), 4000);
+      } catch (e: any) {
+          console.error('Quick payment save error:', e);
+          setUpdateMsg({ type: 'error', text: 'পেমেন্ট সেভ হয়নি: ' + (e?.message || 'Error') });
+      } finally {
+          setSavingPayment(false);
+      }
+  };
+
+  const handleDeletePaymentEntry = async (entryId: string) => {
+      setSavingPayment(true);
+      setUpdateMsg(null);
+      try {
+          const nextHistory = paymentHistory.filter((e) => e.id !== entryId);
+          const nextPaid = nextHistory.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+          const lastDate = [...nextHistory].reverse().find((e) => e.date)?.date || '';
+          const payload = getFullPayload({ paidAmount: nextPaid, paymentHistory: nextHistory, paidDate: lastDate });
+          await onUpdateStatus(payload);
+          setPaidAmount(nextPaid > 0 ? nextPaid : '');
+          setPaymentHistory(nextHistory);
+          setUpdateMsg({ type: 'success', text: 'পেমেন্ট এন্ট্রি মুছে আপডেট করা হয়েছে!' });
+          setTimeout(() => setUpdateMsg(null), 3000);
+      } catch (e: any) {
+          console.error('Delete payment entry error:', e);
+          setUpdateMsg({ type: 'error', text: 'ডিলিট করা যায়নি: ' + (e?.message || 'Error') });
+      } finally {
+          setSavingPayment(false);
+      }
+  };
 
   const handleStatusUpdate = async () => {
       setLoading(true);
@@ -1269,6 +1413,9 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
           const payload = getFullPayload();
           console.log("Admin updating status/payment:", payload);
           await onUpdateStatus(payload);
+          setPaymentHistory(payload.paymentHistory || []);
+          setPaidAmount(payload.paidAmount && payload.paidAmount > 0 ? payload.paidAmount : '');
+          setPaymentNote('');
 
           // If status is updated to 'confirmed' and autoVoiceCall is enabled:
           if (payload.status === 'confirmed' && autoVoiceCall) {
@@ -1282,7 +1429,7 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
             type: 'success', 
             text: payload.status === 'confirmed' && autoVoiceCall
               ? 'বুকিং কনফার্ম করা হয়েছে এবং ক্লায়েন্টকে অটো ভয়েস কল পাঠানো হয়েছে!'
-              : 'সেভ করা হয়েছে!'
+              : 'সব তথ্য ও পেমেন্ট সেভ করা হয়েছে!'
           });
           setTimeout(() => setUpdateMsg(null), 4000);
       } catch (e: any) {
@@ -1308,6 +1455,9 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
           const payload = getFullPayload();
           console.log("Admin updating gallery:", payload);
           await onUpdateGallery(payload);
+          setPaymentHistory(payload.paymentHistory || []);
+          setPaidAmount(payload.paidAmount && payload.paidAmount > 0 ? payload.paidAmount : '');
+          setPaymentNote('');
           setUpdateMsg({type: 'success', text: 'সব তথ্য সেভ করা হয়েছে!'});
           setTimeout(() => setUpdateMsg(null), 3000);
       } catch (e: any) { 
@@ -1766,22 +1916,113 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
                                       />
                                   )}
                               </div>
-                              <div className="flex justify-between items-center">
-                                  <span className="text-sm font-bold text-blue-600">Paid:</span>
-                                  {readOnly ? <span className="font-bold text-blue-600">৳{Number(paidAmount || 0).toLocaleString()}</span> : (
+                              <div className="flex justify-between items-center gap-3">
+                                  <span className="text-sm font-bold text-blue-600 whitespace-nowrap">Paid:</span>
+                                  {readOnly ? <span className="font-bold text-blue-600 whitespace-nowrap tabular-nums">৳{Number(paidAmount || 0).toLocaleString()}</span> : (
                                       <input 
                                           type="number" 
                                           value={paidAmount} 
                                           onChange={e => setPaidAmount(e.target.value)}
-                                          className="border border-gray-300 p-1 rounded w-32 text-right font-bold text-blue-600 focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none"
+                                          placeholder="0"
+                                          className="border border-gray-300 p-1 rounded w-32 text-right font-bold text-blue-600 focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 outline-none bg-white"
                                       />
                                   )}
                               </div>
-                              <div className="flex justify-between items-center border-t border-yellow-200 pt-2 mt-2">
-                                  <span className="text-sm font-bold text-red-600">Due:</span>
-                                  <span className="font-bold text-red-600">৳{dueAmount.toLocaleString()}</span>
+                              {!readOnly && Number(paidAmount || 0) > Number(booking.paidAmount || 0) && (
+                                  <p className="text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded px-2 py-1 text-right">
+                                      নতুন পেমেন্ট: +৳{(Number(paidAmount || 0) - Number(booking.paidAmount || 0)).toLocaleString()} ({formatPaymentDisplayDate(paymentDate)})
+                                  </p>
+                              )}
+                              <div className="flex justify-between items-center gap-3 border-t border-yellow-200 pt-2 mt-2">
+                                  <span className="text-sm font-bold text-red-600 whitespace-nowrap">Due:</span>
+                                  <span className="font-bold text-red-600 whitespace-nowrap tabular-nums">৳{dueAmount.toLocaleString()}</span>
                               </div>
                           </div>
+
+                          {!readOnly && (
+                              <div className="mt-3 pt-3 border-t border-yellow-200 space-y-2">
+                                  <p className="text-[11px] font-bold text-yellow-900 uppercase tracking-wide">Add Paid Payment & Date</p>
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                      <div>
+                                          <label className="block text-[10px] font-bold text-gray-600 mb-0.5">Payment Date</label>
+                                          <input
+                                              type="date"
+                                              value={paymentDate}
+                                              onChange={e => setPaymentDate(e.target.value)}
+                                              className="w-full border border-gray-300 rounded px-2 py-1 text-xs bg-white focus:border-yellow-500 outline-none"
+                                          />
+                                      </div>
+                                      <div>
+                                          <label className="block text-[10px] font-bold text-gray-600 mb-0.5">Note / Method (Optional)</label>
+                                          <input
+                                              type="text"
+                                              value={paymentNote}
+                                              onChange={e => setPaymentNote(e.target.value)}
+                                              placeholder="Cash / bKash / Nagad"
+                                              className="w-full border border-gray-300 rounded px-2 py-1 text-xs bg-white focus:border-yellow-500 outline-none"
+                                          />
+                                      </div>
+                                  </div>
+                                  <div className="flex gap-2">
+                                      <input
+                                          type="number"
+                                          min="0"
+                                          value={quickPayAmount}
+                                          onChange={e => setQuickPayAmount(e.target.value)}
+                                          placeholder="+ নতুন পেমেন্ট (৳)"
+                                          className="flex-1 border border-blue-300 rounded px-2.5 py-1.5 text-xs font-semibold bg-white focus:border-blue-500 outline-none"
+                                      />
+                                      <button
+                                          type="button"
+                                          onClick={handleAddQuickPayment}
+                                          disabled={savingPayment || loading}
+                                          className="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white px-3 py-1.5 rounded text-xs font-bold whitespace-nowrap flex items-center gap-1 transition cursor-pointer"
+                                      >
+                                          {savingPayment ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />}
+                                          <span>Add & Save</span>
+                                      </button>
+                                  </div>
+                              </div>
+                          )}
+
+                          {(paymentHistory.length > 0 || Number(booking.paidAmount || 0) > 0) && (
+                              <div className="mt-3 pt-3 border-t border-yellow-200">
+                                  <p className="text-[11px] font-bold text-blue-900 uppercase tracking-wide mb-1.5 flex items-center gap-1">
+                                      <Calendar size={12} className="text-blue-600" />
+                                      Paid History / পেমেন্ট বিবরণ
+                                  </p>
+                                  {paymentHistory.length > 0 ? (
+                                      <div className="space-y-1.5 max-h-36 overflow-y-auto pr-0.5">
+                                          {paymentHistory.map((entry) => (
+                                              <div key={entry.id} className="flex items-center justify-between gap-2 bg-white border border-blue-100 rounded px-2.5 py-1.5 text-xs">
+                                                  <div className="min-w-0">
+                                                      <span className="font-bold text-blue-700 whitespace-nowrap tabular-nums">৳{Number(entry.amount || 0).toLocaleString()}</span>
+                                                      <span className="text-gray-500 mx-1.5">•</span>
+                                                      <span className="text-gray-700 font-medium">{formatPaymentDisplayDate(entry.date)}</span>
+                                                      {entry.note && <span className="text-gray-500 text-[11px] ml-1.5">({entry.note})</span>}
+                                                  </div>
+                                                  {!readOnly && (
+                                                      <button
+                                                          type="button"
+                                                          onClick={() => handleDeletePaymentEntry(entry.id)}
+                                                          disabled={savingPayment}
+                                                          className="text-red-500 hover:text-red-700 p-0.5 rounded shrink-0 cursor-pointer"
+                                                          title="এই পেমেন্ট এন্ট্রি মুছুন"
+                                                      >
+                                                          <Trash2 size={12} />
+                                                      </button>
+                                                  )}
+                                              </div>
+                                          ))}
+                                      </div>
+                                  ) : (
+                                      <div className="bg-white border border-blue-100 rounded px-2.5 py-1.5 text-xs flex justify-between items-center">
+                                          <span className="text-gray-700">{formatPaymentDisplayDate(booking.paidDate)}</span>
+                                          <span className="font-bold text-blue-700 whitespace-nowrap tabular-nums">৳{Number(booking.paidAmount || 0).toLocaleString()}</span>
+                                      </div>
+                                  )}
+                              </div>
+                          )}
                           
                           <p className="text-xs text-gray-500 mt-2">Method/Number: {booking.paymentMethodNumber}</p>
                       </div>
@@ -3835,38 +4076,54 @@ const InvoiceCard = ({ booking: b }: { booking: BookingData }) => {
                 </div>
 
                 {/* Financials */}
-                <div className="flex flex-col md:flex-row justify-between items-end gap-8 border-t border-gray-200 pt-8">
-                    <div className="w-full md:w-1/2">
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 border-t border-gray-200 pt-8">
+                    <div className="w-full md:flex-1 space-y-3 min-w-0">
                         {b.paymentMethodNumber && (
                             <div className="bg-gray-50 p-4 rounded-lg border border-gray-200">
                                 <h4 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-1">Payment Method</h4>
                                 <p className="font-semibold text-gray-800">{b.paymentMethodNumber}</p>
                             </div>
                         )}
+                        {Array.isArray(b.paymentHistory) && b.paymentHistory.length > 0 && (
+                            <div className="bg-blue-50/70 p-4 rounded-lg border border-blue-200">
+                                <h4 className="text-xs font-bold text-blue-800 uppercase tracking-widest mb-2">Payment History / Paid Dates</h4>
+                                <div className="space-y-1.5">
+                                    {b.paymentHistory.filter((p) => Number(p?.amount) > 0).map((entry) => (
+                                        <div key={entry.id} className="flex items-center justify-between gap-3 text-sm">
+                                            <span className="text-blue-900 font-medium">
+                                                {entry.date ? formatInvoiceDate(entry.date) : 'Date N/A'}
+                                                {entry.note ? ` (${entry.note})` : ''}
+                                            </span>
+                                            <span className="font-bold text-blue-700 whitespace-nowrap shrink-0 tabular-nums">৳ {Number(entry.amount).toLocaleString()}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
                     </div>
                     
-                    <div className="w-full md:w-1/2 lg:w-1/3 bg-gray-900 text-white rounded-xl p-6 shadow-lg">
+                    <div className="w-full md:w-[340px] lg:w-[370px] shrink-0 bg-gray-900 text-white rounded-xl p-6 shadow-lg">
                         <div className="space-y-3">
-                            <div className="flex justify-between items-center text-gray-300">
-                                <span>Total Amount</span>
-                                <span className="font-semibold text-lg">৳ {totalPrice.toLocaleString()}</span>
+                            <div className="flex justify-between items-center gap-4 text-gray-300">
+                                <span className="whitespace-nowrap">Total Amount</span>
+                                <span className="font-semibold text-lg whitespace-nowrap shrink-0 tabular-nums">৳ {totalPrice.toLocaleString()}</span>
                             </div>
-                            <div className="flex justify-between items-center text-green-400">
-                                <span>Advance Paid</span>
-                                <span className="font-semibold text-lg">- ৳ {advancePayment.toLocaleString()}</span>
+                            <div className="flex justify-between items-center gap-4 text-green-400">
+                                <span className="whitespace-nowrap">Advance Paid</span>
+                                <span className="font-semibold text-lg whitespace-nowrap shrink-0 tabular-nums">- ৳ {advancePayment.toLocaleString()}</span>
                             </div>
                             {paidAmount > 0 && (
-                                <div className="flex justify-between items-center text-blue-400">
-                                    <span>Other Paid</span>
-                                    <span className="font-semibold text-lg">- ৳ {paidAmount.toLocaleString()}</span>
+                                <div className="flex justify-between items-center gap-4 text-blue-400">
+                                    <span className="whitespace-nowrap">Paid Amount</span>
+                                    <span className="font-semibold text-lg whitespace-nowrap shrink-0 tabular-nums">- ৳ {paidAmount.toLocaleString()}</span>
                                 </div>
                             )}
-                            <div className="border-t border-gray-700 pt-4 mt-2 flex justify-between items-center">
-                                <span className="font-bold uppercase tracking-wider text-sm">Due Amount</span>
+                            <div className="border-t border-gray-700 pt-4 mt-2 flex justify-between items-center gap-4">
+                                <span className="font-bold uppercase tracking-wider text-sm whitespace-nowrap shrink-0">Due Amount</span>
                                 {totalPrice > 0 && dueAmount <= 0 ? (
-                                    <span className="text-xl font-black text-green-400">PAID</span>
+                                    <span className="text-xl font-black text-green-400 whitespace-nowrap shrink-0">PAID</span>
                                 ) : (
-                                    <span className="text-3xl font-black text-yellow-400">৳ {dueAmount.toLocaleString()}</span>
+                                    <span className="text-2xl sm:text-[26px] font-black text-yellow-400 whitespace-nowrap shrink-0 tabular-nums">৳ {dueAmount.toLocaleString()}</span>
                                 )}
                             </div>
                         </div>
@@ -5549,6 +5806,22 @@ const AdminDashboard = ({ view, user, onUpdateUser }: { view: string, user: User
                                           )}
                                       </div>
                                       {b.packageName && <p className="text-xs text-blue-600 font-semibold mt-1">{b.packageName}</p>}
+                                      {(() => {
+                                          const listDue = Math.max(0, (Number(b.totalPrice) || 0) - (Number(b.advancePayment) || 0) - (Number(b.paidAmount) || 0));
+                                          return (
+                                              <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[11px]">
+                                                  {Number(b.paidAmount || 0) > 0 && (
+                                                      <span className="bg-blue-50 text-blue-800 border border-blue-200 px-2 py-0.5 rounded font-bold whitespace-nowrap tabular-nums">
+                                                          Paid: ৳{Number(b.paidAmount).toLocaleString()}
+                                                          {b.paidDate ? ` • ${formatInvoiceDate(b.paidDate)}` : ''}
+                                                      </span>
+                                                  )}
+                                                  <span className={`px-2 py-0.5 rounded font-bold whitespace-nowrap tabular-nums border ${listDue > 0 ? 'bg-red-50 text-red-700 border-red-200' : 'bg-green-50 text-green-700 border-green-200'}`}>
+                                                      {listDue > 0 ? `Due: ৳${listDue.toLocaleString()}` : 'PAID'}
+                                                  </span>
+                                              </div>
+                                          );
+                                      })()}
                                   </div>
                                   <div className="flex flex-col items-end gap-2">
                                       <span className={`text-xs px-2 py-1 rounded font-bold uppercase h-fit ${b.status === 'confirmed' ? 'bg-green-100 text-green-700' : b.status === 'completed' ? 'bg-blue-100 text-blue-700' : b.status === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>{b.status}</span>
