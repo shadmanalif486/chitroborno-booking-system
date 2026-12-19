@@ -26,6 +26,7 @@ import ProfileSettings from '../components/ProfileSettings';
 import { DriveGallery } from '../components/DriveGallery';
 import { AutomationDashboard } from './components/AutomationDashboard';
 import { generateWhatsAppUrl, normalizeBdPhoneNumber } from '../services/automationUtils';
+import { downloadInvoiceJpg, formatInvoiceDate, getInvoiceCode } from '../services/invoiceGenerator';
 import { websiteContent } from './data/content';
 import { db } from './lib/firebase';
 import { collection, getDocs, query, orderBy } from 'firebase/firestore';
@@ -92,7 +93,8 @@ import {
   DownloadCloud,
   Zap,
   CheckCheck,
-  PhoneCall
+  PhoneCall,
+  Printer
 } from 'lucide-react';
 
 // --- Error Boundary ---
@@ -1049,6 +1051,8 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
   const [updateMsg, setUpdateMsg] = useState<{type: 'success'|'error', text: string} | null>(null);
   const [loading, setLoading] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [invoiceDownloading, setInvoiceDownloading] = useState(false);
+  const [showInvoicePreview, setShowInvoicePreview] = useState(false);
 
   // New states for Worker Assignment
   const [workers, setWorkers] = useState<User[]>([]);
@@ -1339,12 +1343,56 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
       setLoading(false);
   };
 
+  const handleDownloadInvoiceJpg = async () => {
+      if (invoiceDownloading) return;
+      setInvoiceDownloading(true);
+      setUpdateMsg(null);
+      try {
+          const payload = getFullPayload();
+          const result = await downloadInvoiceJpg(payload);
+          setUpdateMsg({
+              type: 'success',
+              text: `ইনভয়েস সফলভাবে ডাউনলোড হয়েছে: ${result.fileName}`
+          });
+          setTimeout(() => setUpdateMsg(null), 4000);
+      } catch (err: any) {
+          console.error('Admin invoice JPG download failed:', err);
+          setUpdateMsg({
+              type: 'error',
+              text: `ইনভয়েস ডাউনলোড করা যায়নি: ${err?.message || 'Unknown error'}`
+          });
+      } finally {
+          setInvoiceDownloading(false);
+      }
+  };
+
   return createPortal(
       <div className="fixed inset-0 bg-black bg-opacity-75 z-50 flex items-center justify-center p-4 animate-[fadeIn_0.2s]">
           <div className="bg-white rounded-lg shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto relative">
-              <div className="p-6 border-b flex justify-between items-center sticky top-0 bg-white z-10">
-                  <div className="flex items-center gap-4">
-                      <h2 className="text-2xl font-bold">Booking Details</h2>
+              <div className="p-4 sm:p-6 border-b flex flex-wrap justify-between items-center gap-3 sticky top-0 bg-white z-10">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                      <h2 className="text-xl sm:text-2xl font-bold">Booking Details</h2>
+
+                      <button
+                        type="button"
+                        onClick={handleDownloadInvoiceJpg}
+                        disabled={invoiceDownloading}
+                        className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-60"
+                        title="এই ইভেন্টের ইনভয়েস JPG আকারে ডাউনলোড করুন"
+                      >
+                        {invoiceDownloading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+                        <span>{invoiceDownloading ? "তৈরি হচ্ছে..." : "Download Invoice (JPG)"}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setShowInvoicePreview(true)}
+                        className="bg-gray-100 hover:bg-gray-200 text-gray-800 border border-gray-300 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                        title="ইনভয়েস প্রিভিউ দেখুন"
+                      >
+                        <FileText size={14} />
+                        <span>View Invoice</span>
+                      </button>
                       
                       {!readOnly && status !== 'confirmed' && (
                           <button
@@ -2405,6 +2453,31 @@ const BookingDetailsModal = ({ booking, onClose, onUpdateStatus, onUpdateGallery
                       setSelectedAssignmentForDetails(updated);
                   }}
               />
+          )}
+
+          {/* Invoice Preview Modal for Admin */}
+          {showInvoicePreview && (
+              <div className="fixed inset-0 bg-black/70 z-[60] flex items-center justify-center p-3 sm:p-4 animate-[fadeIn_0.2s]">
+                  <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[92vh] overflow-hidden flex flex-col relative">
+                      <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b bg-gray-50">
+                          <span className="font-bold text-gray-800 text-sm flex items-center gap-2">
+                              <FileText size={16} className="text-indigo-600" />
+                              Invoice Preview ({getInvoiceCode(booking.id)})
+                          </span>
+                          <button
+                              type="button"
+                              onClick={() => setShowInvoicePreview(false)}
+                              className="p-1.5 hover:bg-gray-200 rounded-full transition cursor-pointer"
+                              aria-label="Close invoice preview"
+                          >
+                              <X size={20} />
+                          </button>
+                      </div>
+                      <div className="overflow-y-auto flex-1">
+                          <InvoiceCard booking={getFullPayload()} />
+                      </div>
+                  </div>
+              </div>
           )}
       </div>,
       document.body
@@ -3539,10 +3612,44 @@ const AccountsDashboard = () => {
 
 
 const InvoiceCard = ({ booking: b }: { booking: BookingData }) => {
+    const [downloading, setDownloading] = useState(false);
+    const [downloadMsg, setDownloadMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+    const totalPrice = Number(b.totalPrice) || 0;
+    const advancePayment = Number(b.advancePayment) || 0;
+    const paidAmount = Number(b.paidAmount) || 0;
+    const dueAmount = Math.max(0, totalPrice - advancePayment - paidAmount);
+    const invoiceCode = getInvoiceCode(b.id);
+    const issueDate = formatInvoiceDate(b.submissionDate, b.bookingDate);
+
+    const hasServiceRows =
+        Boolean(Number(b.photographerCount) > 0) ||
+        Boolean(Number(b.cinematographerCount) > 0) ||
+        Boolean(b.droneDuration) ||
+        Boolean(b.needsAlbum) ||
+        Boolean(b.needsPendrive) ||
+        Boolean(b.instantPhotoDelivery);
+
+    const handleDownloadJpg = async () => {
+        if (downloading) return;
+        setDownloading(true);
+        setDownloadMsg(null);
+        try {
+            const res = await downloadInvoiceJpg({ ...b, dueAmount });
+            setDownloadMsg({ type: 'success', text: `Downloaded: ${res.fileName}` });
+            setTimeout(() => setDownloadMsg(null), 4000);
+        } catch (err: any) {
+            console.error('Invoice JPG download failed:', err);
+            setDownloadMsg({ type: 'error', text: err?.message || 'Failed to download invoice JPG.' });
+        } finally {
+            setDownloading(false);
+        }
+    };
+
     return (
-        <div className="bg-white rounded-xl shadow-2xl border border-gray-100 print:shadow-none print:border-none print:rounded-none h-full overflow-y-auto w-full flex flex-col font-sans">
+        <div className="bg-white rounded-xl shadow-2xl border border-gray-100 print:shadow-none print:border-none print:rounded-none w-full flex flex-col font-sans overflow-hidden">
             {/* Invoice Header (Brand Colors) */}
-            <div className="bg-gradient-to-r from-gray-900 to-gray-800 text-white p-8 sm:p-10 rounded-t-xl print:rounded-none">
+            <div className="bg-gradient-to-r from-gray-900 to-gray-800 text-white p-6 sm:p-10 print:rounded-none border-t-4 border-yellow-400">
                 <div className="flex flex-col sm:flex-row justify-between items-start gap-6">
                     <div>
                         <h1 className="text-4xl font-black font-['Hind_Siliguri'] text-yellow-400 tracking-tight">চিত্রবর্ণ</h1>
@@ -3552,25 +3659,31 @@ const InvoiceCard = ({ booking: b }: { booking: BookingData }) => {
                     <div className="text-left sm:text-right">
                         <div className="inline-block bg-white/10 backdrop-blur-sm px-4 py-2 rounded-lg border border-white/10">
                             <h2 className="text-2xl font-bold text-white uppercase tracking-wider mb-1">Invoice</h2>
-                            <p className="text-gray-300 font-mono text-sm">#INV-{b.id.slice(0, 8).toUpperCase()}</p>
+                            <p className="text-yellow-400 font-mono text-sm font-semibold">#{invoiceCode}</p>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div className="p-8 sm:p-10 flex-1">
+            <div className="p-6 sm:p-10 flex-1">
                 {/* Meta Information Bar */}
                 <div className="flex flex-wrap justify-between items-center bg-gray-50 p-4 rounded-lg border border-gray-200 mb-8 gap-4">
                     <div>
                         <p className="text-xs text-gray-500 uppercase font-bold tracking-wider mb-1">Date of Issue</p>
-                        <p className="font-semibold text-gray-800">{new Date(b.submissionDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                        <p className="font-semibold text-gray-800">{issueDate}</p>
                     </div>
                     <div>
                         <p className="text-xs text-gray-500 uppercase font-bold tracking-wider mb-1">Status</p>
                         <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider ${b.status === 'confirmed' ? 'bg-green-100 text-green-700 border border-green-200' : b.status === 'completed' ? 'bg-blue-100 text-blue-700 border border-blue-200' : b.status === 'cancelled' ? 'bg-red-100 text-red-700 border border-red-200' : 'bg-yellow-100 text-yellow-700 border border-yellow-200'}`}>
-                            {b.status}
+                            {b.status || 'pending'}
                         </span>
                     </div>
+                    {b.eventType && (
+                        <div>
+                            <p className="text-xs text-gray-500 uppercase font-bold tracking-wider mb-1">Event Type</p>
+                            <p className="font-semibold text-gray-800 capitalize">{b.eventType}</p>
+                        </div>
+                    )}
                     {b.packageName && (
                         <div>
                             <p className="text-xs text-gray-500 uppercase font-bold tracking-wider mb-1">Package Selected</p>
@@ -3586,10 +3699,10 @@ const InvoiceCard = ({ booking: b }: { booking: BookingData }) => {
                         <div className="absolute left-0 top-0 bottom-0 w-1 bg-yellow-400 rounded-full"></div>
                         <div className="pl-4">
                             <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Billed To</h4>
-                            <h3 className="text-xl font-bold text-gray-900 mb-1">{b.clientName}</h3>
-                            <p className="text-gray-600 font-medium mb-1">{b.clientPhone}</p>
+                            <h3 className="text-xl font-bold text-gray-900 mb-1">{b.clientName || 'Valued Client'}</h3>
+                            {b.clientPhone && <p className="text-gray-600 font-medium mb-1">{b.clientPhone}</p>}
                             {b.clientEmail && <p className="text-gray-500 text-sm mb-1">{b.clientEmail}</p>}
-                            <p className="text-gray-500 text-sm">{b.address}</p>
+                            {b.address && <p className="text-gray-500 text-sm">{b.address}</p>}
                         </div>
                     </div>
 
@@ -3600,9 +3713,9 @@ const InvoiceCard = ({ booking: b }: { booking: BookingData }) => {
                             <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Event Details</h4>
                             <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                                 <div className="text-gray-500">Location:</div>
-                                <div className="font-semibold text-gray-900 text-right">{b.eventLocation}</div>
+                                <div className="font-semibold text-gray-900 text-right">{b.eventLocation || '-'}</div>
                                 <div className="text-gray-500">Main Event:</div>
-                                <div className="font-semibold text-gray-900 text-right">{b.bookingDate}</div>
+                                <div className="font-semibold text-gray-900 text-right">{b.bookingDate || issueDate}</div>
                                 {b.brideName && (
                                     <>
                                         <div className="text-gray-500">Bride:</div>
@@ -3615,20 +3728,50 @@ const InvoiceCard = ({ booking: b }: { booking: BookingData }) => {
                                         <div className="font-semibold text-gray-900 text-right">{b.groomName}</div>
                                     </>
                                 )}
+                                {b.companyName && (
+                                    <>
+                                        <div className="text-gray-500">Company:</div>
+                                        <div className="font-semibold text-gray-900 text-right">{b.companyName}</div>
+                                    </>
+                                )}
+                                {b.personName && (
+                                    <>
+                                        <div className="text-gray-500">Person:</div>
+                                        <div className="font-semibold text-gray-900 text-right">{b.personName}</div>
+                                    </>
+                                )}
+                                {b.birthdayAge && (
+                                    <>
+                                        <div className="text-gray-500">Age:</div>
+                                        <div className="font-semibold text-gray-900 text-right">{b.birthdayAge}</div>
+                                    </>
+                                )}
+                                {b.shootType && (
+                                    <>
+                                        <div className="text-gray-500">Shoot Type:</div>
+                                        <div className="font-semibold text-gray-900 text-right">{b.shootType}</div>
+                                    </>
+                                )}
                             </div>
                         </div>
                     </div>
                 </div>
 
                 {/* Additional Event Dates */}
-                {(b.holudDate || b.weddingDate || b.receptionDate || b.otherEventDate) && (
+                {(b.holudDate || b.weddingDate || b.receptionDate || b.otherEventDate || (b.extraDates && b.extraDates.length > 0)) && (
                     <div className="mb-10">
                         <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3 border-b border-gray-100 pb-2">Event Schedule</h4>
-                        <div className="flex flex-wrap gap-4">
+                        <div className="flex flex-wrap gap-3">
                             {b.holudDate && <div className="bg-orange-50 border border-orange-100 px-4 py-2 rounded-lg"><span className="text-xs text-orange-600 block uppercase font-bold">Holud</span><span className="font-semibold text-gray-800 text-sm">{b.holudDate}</span></div>}
                             {b.weddingDate && <div className="bg-red-50 border border-red-100 px-4 py-2 rounded-lg"><span className="text-xs text-red-600 block uppercase font-bold">Wedding</span><span className="font-semibold text-gray-800 text-sm">{b.weddingDate}</span></div>}
                             {b.receptionDate && <div className="bg-purple-50 border border-purple-100 px-4 py-2 rounded-lg"><span className="text-xs text-purple-600 block uppercase font-bold">Reception</span><span className="font-semibold text-gray-800 text-sm">{b.receptionDate}</span></div>}
                             {b.otherEventDate && <div className="bg-gray-50 border border-gray-200 px-4 py-2 rounded-lg"><span className="text-xs text-gray-600 block uppercase font-bold">Other Event</span><span className="font-semibold text-gray-800 text-sm">{b.otherEventDate}</span></div>}
+                            {Array.isArray(b.extraDates) && b.extraDates.map((ed, i) => ed?.date ? (
+                                <div key={i} className="bg-sky-50 border border-sky-100 px-4 py-2 rounded-lg">
+                                    <span className="text-xs text-sky-600 block uppercase font-bold">{ed.title || 'Event'}</span>
+                                    <span className="font-semibold text-gray-800 text-sm">{ed.date}</span>
+                                </div>
+                            ) : null)}
                         </div>
                     </div>
                 )}
@@ -3643,13 +3786,13 @@ const InvoiceCard = ({ booking: b }: { booking: BookingData }) => {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100 bg-white">
-                            {b.photographerCount ? (
+                            {Number(b.photographerCount) > 0 ? (
                                 <tr className="hover:bg-gray-50 transition-colors">
                                     <td className="p-4 text-gray-800 font-medium">Senior Photographers</td>
                                     <td className="p-4 text-right font-bold text-gray-900">{b.photographerCount}</td>
                                 </tr>
                             ) : null}
-                            {b.cinematographerCount ? (
+                            {Number(b.cinematographerCount) > 0 ? (
                                 <tr className="hover:bg-gray-50 transition-colors">
                                     <td className="p-4 text-gray-800 font-medium">Cinematographers</td>
                                     <td className="p-4 text-right font-bold text-gray-900">{b.cinematographerCount}</td>
@@ -3673,6 +3816,20 @@ const InvoiceCard = ({ booking: b }: { booking: BookingData }) => {
                                     <td className="p-4 text-right font-bold text-purple-700">Included</td>
                                 </tr>
                             ) : null}
+                            {b.instantPhotoDelivery ? (
+                                <tr className="bg-emerald-50/50 hover:bg-emerald-50 transition-colors">
+                                    <td className="p-4 text-emerald-900 font-bold flex items-center gap-2"><CheckCircle size={16} className="text-emerald-500"/> Instant Photo Delivery</td>
+                                    <td className="p-4 text-right font-bold text-emerald-700">Included</td>
+                                </tr>
+                            ) : null}
+                            {!hasServiceRows && (
+                                <tr className="hover:bg-gray-50 transition-colors">
+                                    <td className="p-4 text-gray-800 font-medium">
+                                        {b.packageName ? `Package: ${b.packageName}` : 'Event Photography & Cinematography Coverage'}
+                                    </td>
+                                    <td className="p-4 text-right font-bold text-gray-900">Booked</td>
+                                </tr>
+                            )}
                         </tbody>
                     </table>
                 </div>
@@ -3692,21 +3849,25 @@ const InvoiceCard = ({ booking: b }: { booking: BookingData }) => {
                         <div className="space-y-3">
                             <div className="flex justify-between items-center text-gray-300">
                                 <span>Total Amount</span>
-                                <span className="font-semibold text-lg">৳ {b.totalPrice?.toLocaleString()}</span>
+                                <span className="font-semibold text-lg">৳ {totalPrice.toLocaleString()}</span>
                             </div>
                             <div className="flex justify-between items-center text-green-400">
                                 <span>Advance Paid</span>
-                                <span className="font-semibold text-lg">- ৳ {b.advancePayment?.toLocaleString()}</span>
+                                <span className="font-semibold text-lg">- ৳ {advancePayment.toLocaleString()}</span>
                             </div>
-                            {(b.paidAmount || 0) > 0 && (
+                            {paidAmount > 0 && (
                                 <div className="flex justify-between items-center text-blue-400">
                                     <span>Other Paid</span>
-                                    <span className="font-semibold text-lg">- ৳ {b.paidAmount?.toLocaleString()}</span>
+                                    <span className="font-semibold text-lg">- ৳ {paidAmount.toLocaleString()}</span>
                                 </div>
                             )}
                             <div className="border-t border-gray-700 pt-4 mt-2 flex justify-between items-center">
                                 <span className="font-bold uppercase tracking-wider text-sm">Due Amount</span>
-                                <span className="text-3xl font-black text-yellow-400">৳ {b.dueAmount?.toLocaleString()}</span>
+                                {totalPrice > 0 && dueAmount <= 0 ? (
+                                    <span className="text-xl font-black text-green-400">PAID</span>
+                                ) : (
+                                    <span className="text-3xl font-black text-yellow-400">৳ {dueAmount.toLocaleString()}</span>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -3714,20 +3875,44 @@ const InvoiceCard = ({ booking: b }: { booking: BookingData }) => {
             </div>
 
             {/* Footer */}
-            <div className="bg-gray-100 p-6 text-center border-t border-gray-200 rounded-b-xl print:rounded-none">
+            <div className="bg-gray-100 p-6 text-center border-t border-gray-200 print:rounded-none">
                 <p className="font-bold text-gray-800 mb-1">Thank you for choosing Chitroborno!</p>
                 <p className="text-sm text-gray-500 mb-4">We look forward to capturing your beautiful moments.</p>
-                <div className="flex justify-center items-center gap-6 text-xs text-gray-400 font-medium uppercase tracking-widest">
-                    <span>📞 01779491166</span>
+                <div className="flex flex-wrap justify-center items-center gap-x-4 gap-y-1 text-xs text-gray-500 font-medium uppercase tracking-widest">
+                    <span>01779491166</span>
                     <span>•</span>
-                    <span>🌐 fb.com/chitroborno</span>
+                    <span>fb.com/chitroborno</span>
+                    <span>•</span>
+                    <span>www.chitroborno.online</span>
                 </div>
             </div>
             
-            <div className="m-6 text-center print:hidden">
-                <button onClick={() => window.print()} className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-8 py-3 rounded-full shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all flex items-center gap-2 mx-auto font-bold tracking-wide">
-                    <FileText size={18}/> Download / Print Invoice
-                </button>
+            <div className="p-5 bg-white border-t border-gray-100 flex flex-col items-center gap-3 print:hidden">
+                {downloadMsg && (
+                    <div className={`px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-2 ${downloadMsg.type === 'success' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+                        {downloadMsg.type === 'success' ? <CheckCircle size={14} /> : <AlertTriangle size={14} />}
+                        <span>{downloadMsg.text}</span>
+                    </div>
+                )}
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                    <button
+                        type="button"
+                        onClick={handleDownloadJpg}
+                        disabled={downloading}
+                        className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white px-7 py-3 rounded-full shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all flex items-center gap-2 font-bold tracking-wide text-sm cursor-pointer disabled:opacity-60"
+                    >
+                        {downloading ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
+                        <span>{downloading ? 'Generating JPG...' : 'Download Invoice (JPG)'}</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300 px-5 py-3 rounded-full transition-all flex items-center gap-2 font-bold text-sm cursor-pointer"
+                    >
+                        <Printer size={16} />
+                        <span>Print</span>
+                    </button>
+                </div>
             </div>
         </div>
     );
@@ -3976,15 +4161,24 @@ const ClientDashboard = ({ user, currentView, onChangeView, onUpdateUser }: any)
                     </div>
                 )}
                 {selectedBooking && (
-                    <div className="fixed inset-0 bg-black/50 z-50 flex justify-center items-center p-4 overflow-y-auto print:p-0 print:bg-white animate-[fadeIn_0.2s]">
-                        <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full my-8 relative print:m-0 print:shadow-none print:w-full h-full max-h-[90vh]">
-                            <button 
-                                onClick={() => setSelectedBooking(null)} 
-                                className="absolute top-4 right-4 bg-gray-200 hover:bg-gray-300 rounded-full p-2 print:hidden z-10 transition-colors"
-                            >
-                                <X size={20}/>
-                            </button>
-                            <InvoiceCard booking={selectedBooking} />
+                    <div className="fixed inset-0 bg-black/60 z-50 flex justify-center items-center p-3 sm:p-4 print:p-0 print:bg-white animate-[fadeIn_0.2s]">
+                        <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full relative print:m-0 print:shadow-none print:w-full max-h-[92vh] flex flex-col overflow-hidden">
+                            <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b bg-gray-50 print:hidden">
+                                <span className="font-bold text-gray-800 text-sm flex items-center gap-2">
+                                    <FileText size={16} className="text-indigo-600" />
+                                    Invoice ({getInvoiceCode(selectedBooking.id)})
+                                </span>
+                                <button 
+                                    onClick={() => setSelectedBooking(null)} 
+                                    className="bg-gray-200 hover:bg-gray-300 rounded-full p-1.5 transition-colors cursor-pointer"
+                                    aria-label="Close invoice"
+                                >
+                                    <X size={20}/>
+                                </button>
+                            </div>
+                            <div className="overflow-y-auto flex-1">
+                                <InvoiceCard booking={selectedBooking} />
+                            </div>
                         </div>
                     </div>
                 )}
@@ -3994,7 +4188,7 @@ const ClientDashboard = ({ user, currentView, onChangeView, onUpdateUser }: any)
 
     if (currentView === 'invoice') {
         return (
-            <div className="space-y-8 animate-[fadeIn_0.3s]">
+            <div className="space-y-8 animate-[fadeIn_0.3s] pb-8">
                 <h2 className="text-2xl font-bold mb-4 flex items-center gap-2"><FileText /> My Invoices</h2>
                 {bookings.length === 0 ? (
                     <div className="text-center py-10 bg-white rounded shadow">
@@ -4002,7 +4196,7 @@ const ClientDashboard = ({ user, currentView, onChangeView, onUpdateUser }: any)
                     </div>
                 ) : (
                     bookings.map(b => (
-                        <div key={b.id} className="mb-8 h-full max-h-[80vh]">
+                        <div key={b.id} className="mb-8">
                             <InvoiceCard booking={b} />
                         </div>
                     ))
